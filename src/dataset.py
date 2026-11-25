@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import albumentations as A
 import torch
 import torchxrayvision as xrv
 from torch.utils.data import Dataset
@@ -9,6 +10,18 @@ from src.particion import grupo_paciente
 from src.preprocessing import normalizar_jpg_veterinario
 
 ETIQUETAS_A_IDX = {"NO_TORAX": 0, "TORAX": 1}
+
+
+def construir_augmentacion_entrenamiento():
+    """Augmentacion solo para entrenamiento (nunca validacion): flip horizontal, rotacion
+    leve y variacion de brillo/contraste - todo plausible como variacion real de posicionamiento
+    y exposicion del equipo, sin alterar la semantica de TORAX/NO_TORAX (que es simetrica
+    izquierda/derecha para esta clasificacion binaria)."""
+    return A.Compose([
+        A.HorizontalFlip(p=0.5),
+        A.Affine(rotate=(-10, 10), p=0.5),
+        A.RandomBrightnessContrast(brightness_limit=0.2, contrast_limit=0.2, p=0.5),
+    ])
 
 _REGIONES_NO_TORAX = {"CERVICAL", "ABDOMEN", "PELVIS", "EXTREMIDADES", "CRANEO"}
 

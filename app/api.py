@@ -4,6 +4,7 @@ Principio de diseño (FR-003): los modelos se consultan solo a traves de `Regist
 un modelo de hallazgos no cambia ni esta API ni la base ni la interfaz: solo se agrega una entrada
 al registro.
 """
+import time
 import logging
 import tempfile
 from pathlib import Path
@@ -18,7 +19,8 @@ from pydantic import BaseModel
 from app.almacen import Almacen
 from app.config import Configuracion
 from app.errores import ErrorApp
-from app.modelos_ia import RegistroModelos, medir_prediccion, nivel_de_confianza
+from app.modelos_ia import (RegistroModelos, medir_prediccion, nivel_de_confianza, nivel_hallazgo_sin_calibrar,
+                           nivel_modelo_no_calibrado)
 from app.validacion import validar_imagen
 
 log = logging.getLogger("vetvision.app")
@@ -78,7 +80,8 @@ def _calcular_avisos(estudio, registro):
             "codigo": "region_no_torax",
             "mensaje": "La puerta de región indica que esta imagen podría no ser de tórax. El "
                        "modelo se equivoca en parte de los casos: revisá la imagen antes de "
-                       "continuar; podés hacerlo igual.",
+                       "continuar; podés hacerlo igual. No se proponen hallazgos automáticos "
+                       "para esta imagen: podés cargarlos a mano.",
         })
     if estudio["especie"] == "felino":
         avisos.append({
@@ -242,6 +245,11 @@ def crear_app(configuracion: Configuracion, registro: RegistroModelos) -> FastAP
     def pagina_principal():
         return FileResponse(STATIC_DIR / "index.html")
 
+    @app.get("/presentacion", include_in_schema=False)
+    def presentacion():
+        """Presentación del proyecto (HTML autocontenido, misma ambientación que la demo)."""
+        return FileResponse(STATIC_DIR / "presentacion.html")
+
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     return app
 
@@ -257,13 +265,35 @@ def _inferir(modelo_region, registro, ruta_imagen):
     region_resultado = {"etiqueta": prediccion.etiqueta, "confianza": prediccion.confianza,
                         "nivel": nivel_de_confianza(prediccion.confianza)}
 
+    if region_resultado["etiqueta"] != "TORAX":
+        # La puerta de region dice que no es torax: no se proponen hallazgos automaticos (serian ruido sobre una
+        # imagen que no corresponde). El aviso lo explica y el veterinario puede cargarlos a mano (FR-002).
+        return modelos_usados, region_resultado, []
+
+    hay_concretos = False
     for modelo_h in registro.disponibles("hallazgos"):
+        mapa = getattr(modelo_h, "hallazgo_por_clase", {}) or {}
+        if getattr(modelo_h, "multietiqueta", False):
+            inicio = time.perf_counter()
+            propuestos = modelo_h.predecir_hallazgos(ruta_imagen)
+            ms_h = (time.perf_counter() - inicio) * 1000
+            modelos_usados.append({"nombre": modelo_h.nombre, "huella_sha256": modelo_h.huella,
+                                   "tiempo_ms": round(ms_h, 3)})
+            for clase, probabilidad in propuestos:
+                hay_concretos = True
+                hallazgos.append({"modelo": modelo_h.nombre, "tipo": mapa.get(clase, clase),
+                                  "confianza": probabilidad,
+                                  "nivel": nivel_hallazgo_sin_calibrar(probabilidad)})
+            continue
         prediccion_h, ms_h = medir_prediccion(modelo_h, ruta_imagen)
         modelos_usados.append({"nombre": modelo_h.nombre, "huella_sha256": modelo_h.huella,
                                "tiempo_ms": round(ms_h, 3)})
-        mapa = getattr(modelo_h, "hallazgo_por_clase", {}) or {}
         tipo = mapa.get(prediccion_h.etiqueta, prediccion_h.etiqueta.lower())
+        calibrado = getattr(modelo_h, "calibrado", True)   # los modelos reales lo declaran siempre; sin dato, se trata como calibrado
+        nivel_h = (nivel_de_confianza if calibrado else nivel_modelo_no_calibrado)(prediccion_h.confianza)
         hallazgos.append({"modelo": modelo_h.nombre, "tipo": tipo,
-                          "confianza": prediccion_h.confianza,
-                          "nivel": nivel_de_confianza(prediccion_h.confianza)})
+                          "confianza": prediccion_h.confianza, "nivel": nivel_h})
+    if hay_concretos:
+        # Un hallazgo concreto reemplaza a las salidas genericas (no mostrar a la vez «sin hallazgos» o «no sano»).
+        hallazgos = [h for h in hallazgos if h["tipo"] not in ("sin_hallazgos", "no_sano")]
     return modelos_usados, region_resultado, hallazgos

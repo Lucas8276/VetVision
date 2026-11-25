@@ -3,6 +3,8 @@
 El contenido del documento es privado y no se versiona; aca vive solo el verificador. Cada regla
 informa con `Resultado`: regla, archivo y linea. Nunca se repite el dato detectado (FR-010).
 
+Reglas D-FORMATO: forma del documento (FR-013 a FR-019), segun `formato:` de normativa.yaml.
+
 Dos tipos de hallazgo (FR-011):
 - trabajo por hacer -> `pendiente` en modo normal, `falla` en modo entrega;
 - defecto -> `falla` siempre.
@@ -168,7 +170,244 @@ def _revision_e_ia(inf, normativa, sync, declaracion):
             inf.defecto("D-IA", nombre, "seccion con asistencia de IA que no figura en declaracion-uso-ia.yaml")
 
 
-REGLAS = ("D-ESTRUCTURA", "D-PENDIENTE", "D-HECHO", "D-CITA", "D-DATOS", "D-LIMITE", "D-REVISION", "D-IA")
+# --- D-FORMATO (specs/005-harness-v2, FR-013 a FR-019): forma del documento, no su contenido. ----------
+# Todo lo que se exige sale de `formato:` en normativa.yaml; sin esas claves la regla no hace nada.
+_RE_QUITAR = re.compile(r"[*_]")
+_RE_FUENTE = re.compile(r"^[*_]*Fuente\s*:", re.IGNORECASE)
+_RE_GRUPO_CITA = re.compile(r"\[(@[A-Za-z0-9_]+(?:\s*;\s*@[A-Za-z0-9_]+)*)\]")
+_RE_CLAVE_CITA = re.compile(r"@([A-Za-z0-9_]+)")
+_RE_CITA_ARMADA_A_MANO = re.compile(r"\(\s*@|(?:^|[\s(;])@[A-Za-z]+\d{4}")
+_RE_ENCABEZADO_APARTADO = re.compile(r"^##\s+\**\s*(\d+)\.(\d+)\.\s")
+_RE_MARCADOR_ABIERTO = re.compile(r"\[(?:PENDIENTE|A completar|Completar)\b")
+
+
+def _plano(texto):
+    return _RE_QUITAR.sub("", texto).replace("\\", "").strip()
+
+
+def _leyenda(linea, etiquetas):
+    """(etiqueta, numero, sufijo, titulo) si la linea es una leyenda `Tabla N. titulo`, o None."""
+    m = re.match(r"^\**\s*([^\W\d_]+)\s+(\d+)(-[A-Za-z0-9]+)?\**\\?\.\s*\**\s*(\S.*)$", linea)
+    if m and m.group(1) in etiquetas:
+        return m.group(1), int(m.group(2)), m.group(3) or "", m.group(4)
+    return None
+
+
+def _entradas_de_indice(lineas, encabezado, etiqueta):
+    """(existe_el_encabezado, numeros de las entradas del indice que lo sigue)."""
+    dentro, numeros = False, []
+    for linea in lineas:
+        plano = _plano(linea)
+        if plano.upper() == encabezado.upper():
+            dentro = True
+            continue
+        if dentro and (plano.upper().startswith("ÍNDICE") or linea.startswith("#")):
+            break
+        if dentro:
+            m = re.match(rf"^\[?{etiqueta}\s+(\d+)\b", plano)
+            if m:
+                numeros.append(int(m.group(1)))
+    return dentro, numeros
+
+
+def _bloques_de_tabla(lineas):
+    """[(primera, ultima)] (indices base 0) de cada tabla Markdown, fuera de bloques de codigo."""
+    bloques, ini, codigo = [], None, False
+    for i, linea in enumerate(lineas + [""]):
+        if linea.lstrip().startswith("```"):
+            codigo = not codigo
+        if not codigo and linea.lstrip().startswith("|"):
+            ini = i if ini is None else ini
+        elif ini is not None:
+            bloques.append((ini, i - 1))
+            ini = None
+    return bloques
+
+
+def _vecina_no_vacia(lineas, desde, paso):
+    j = desde
+    while 0 <= j < len(lineas):
+        if lineas[j].strip():
+            return j
+        j += paso
+    return None
+
+
+def _leyendas_y_fuentes(inf, caps, cfg, archivos, archivo_indices):
+    """Numeracion, leyenda y fuente de tablas y figuras. Devuelve {etiqueta: [(numero, archivo, linea, sufijo)]}."""
+    tipos = {t["etiqueta"]: t for t in cfg.get("tipos", [])}
+    permitir_sufijo = bool(cfg.get("sufijo_permitido", False))
+    vistas = {e: [] for e in tipos}
+    for nombre in archivos:
+        if nombre == archivo_indices or nombre not in caps:
+            continue
+        lineas, capciones, codigo = caps[nombre], {}, False
+        for n, linea in enumerate(lineas):
+            if linea.lstrip().startswith("```"):
+                codigo = not codigo
+            ley = None if codigo else _leyenda(linea, tipos)
+            if not ley:
+                continue
+            et, num, suf, _ = ley
+            capciones[n] = et
+            vistas[et].append((num, nombre, n + 1, suf))
+            if suf and not permitir_sufijo:
+                inf.por_hacer("D-FORMATO/numeracion", f"{nombre}:{n + 1}",
+                              f"la leyenda de {et} usa un numero con sufijo: renumerar")
+            if tipos[et].get("fuente") == "en_leyenda" and not re.search(r"Fuente\s*:", " ".join(lineas[n:n + 3])):
+                inf.por_hacer("D-FORMATO/fuente", f"{nombre}:{n + 1}", f"falta la fuente de la {et.lower()}")
+        if tipos.get("Tabla", {}).get("fuente") == "aparte":
+            for ini, fin in _bloques_de_tabla(lineas):
+                ant = _vecina_no_vacia(lineas, ini - 1, -1)
+                if capciones.get(ant) != "Tabla":
+                    inf.por_hacer("D-FORMATO/leyenda", f"{nombre}:{ini + 1}",
+                                  "tabla sin leyenda `Tabla N. titulo` encima")
+                sig = _vecina_no_vacia(lineas, fin + 1, 1)
+                if sig is None or not _RE_FUENTE.match(lineas[sig].strip()):
+                    inf.por_hacer("D-FORMATO/fuente", f"{nombre}:{fin + 1}", "tabla sin linea `Fuente:` debajo")
+    for et, lista in vistas.items():
+        vistos, previo = {}, 0
+        for num, nombre, linea, suf in lista:
+            ubic = f"{nombre}:{linea}"
+            if (num, suf) in vistos:
+                inf.defecto("D-FORMATO/numeracion", ubic, f"{et} {num}{suf} repetida (ya figura en {vistos[(num, suf)]})")
+            else:
+                vistos[(num, suf)] = ubic
+            if suf:
+                continue                 # un sufijo ya se informa aparte: no entra en el orden ni en los saltos
+            if cfg.get("orden_de_aparicion", True) and previo and num < previo:
+                inf.por_hacer("D-FORMATO/numeracion", ubic,
+                              f"{et} {num} aparece despues de la {et.lower()} {previo}: fuera de orden")
+            previo = num
+        enteros = {num for num, suf in vistos if not suf}
+        for num in sorted(set(range(1, max(enteros, default=0) + 1)) - enteros):
+            inf.defecto("D-FORMATO/numeracion", lista[0][1], f"falta la {et.lower()} {num} en la numeracion")
+    return vistas
+
+
+def _indices(inf, caps, cfg, tipos, vistas):
+    """El indice de tablas y el de figuras deben coincidir con las leyendas del cuerpo."""
+    archivo = cfg.get("archivo")
+    if archivo not in caps:
+        return
+    for t in tipos:
+        et, enc = t["etiqueta"], t.get("indice")
+        if not enc:
+            continue
+        hay, entradas = _entradas_de_indice(caps[archivo], enc, et)
+        if not hay:
+            inf.defecto("D-FORMATO/indice", archivo, f"falta el encabezado `{enc}`")
+            continue
+        cuerpo = {num for num, _, _, suf in vistas.get(et, []) if not suf}
+        for num in sorted(cuerpo - set(entradas)):
+            inf.por_hacer("D-FORMATO/indice", archivo, f"el {enc.lower()} no incluye la {et.lower()} {num} del cuerpo")
+        for num in sorted(set(entradas) - cuerpo):
+            inf.defecto("D-FORMATO/indice", archivo, f"el {enc.lower()} lista la {et.lower()} {num}, que no existe en el cuerpo")
+        for num in sorted({n for n in entradas if entradas.count(n) > 1}):
+            inf.defecto("D-FORMATO/indice", archivo, f"el {enc.lower()} repite la {et.lower()} {num}")
+
+
+def _elementos(inf, caps, requisitos):
+    """Elementos obligatorios por archivo (portada, resumen, indices, titulos de capitulo, anexos)."""
+    for req in requisitos:
+        nombre = req["archivo"]
+        if nombre not in caps:
+            continue                     # la ausencia del archivo ya la informa D-ESTRUCTURA
+        texto = "\n".join(caps[nombre])
+        for e in req.get("debe_contener", []) or []:
+            if not re.search(e["patron"], texto, re.IGNORECASE | re.MULTILINE):
+                inf.por_hacer("D-FORMATO/elementos", nombre, f"falta un elemento obligatorio: {e.get('nombre', e['patron'])}")
+
+
+def _apartados(inf, caps, cfg):
+    """Los apartados `## N.M.` de cada capitulo numerado van en secuencia y con el numero del capitulo."""
+    for nombre in cfg.get("archivos", []) or []:
+        if nombre not in caps:
+            continue
+        m = re.match(r"(\d+)-", nombre)
+        capitulo = int(m.group(1)) if m else None
+        esperado = 1
+        for n, linea in enumerate(caps[nombre], 1):
+            h = _RE_ENCABEZADO_APARTADO.match(linea)
+            if not h:
+                continue
+            cap, ap = int(h.group(1)), int(h.group(2))
+            if capitulo is not None and cap != capitulo:
+                inf.defecto("D-FORMATO/apartados", f"{nombre}:{n}", f"el apartado {cap}.{ap} no corresponde al capitulo {capitulo}")
+            elif ap != esperado:
+                inf.defecto("D-FORMATO/apartados", f"{nombre}:{n}",
+                            f"el apartado {cap}.{ap} rompe la secuencia (se esperaba {cap}.{esperado})")
+            esperado = ap + 1
+
+
+def _sintaxis(inf, caps, cfg, archivos):
+    """Forma de las citas `[@clave]` y marcadores huerfanos (`{{hecho:...}}` o `[PENDIENTE` sin cerrar)."""
+    for nombre in archivos:
+        lineas = caps.get(nombre, [])
+        for n, linea in enumerate(lineas, 1):
+            ubic = f"{nombre}:{n}"
+            resto = _RE_GRUPO_CITA.sub(" ", linea)
+            if cfg.get("citas", True):
+                if _RE_CITA_ARMADA_A_MANO.search(resto):
+                    inf.defecto("D-FORMATO/citas", ubic, "cita mal armada: usar `[@clave]` o `[@a; @b]`, no `(@a; @b)`")
+                if re.search(r"\]\s+\[@", linea):
+                    inf.por_hacer("D-FORMATO/citas", ubic, "citas contiguas en corchetes separados: agrupar como `[@a; @b]`")
+            if cfg.get("marcadores_huerfanos", True):
+                sin_hechos = _RE_HECHO.sub(" ", linea)
+                if "{{" in sin_hechos or "}}" in sin_hechos:
+                    inf.defecto("D-FORMATO/marcadores", ubic, "marcador `{{hecho:...}}` mal cerrado o con clave invalida")
+                if _RE_MARCADOR_ABIERTO.search(linea):
+                    desde = linea[_RE_MARCADOR_ABIERTO.search(linea).start():]
+                    if "]" not in " ".join([desde] + lineas[n:n + 3]):
+                        inf.defecto("D-FORMATO/marcadores", ubic, "marcador pendiente sin cerrar")
+
+
+def _bibliografia(inf, caps, cfg, archivos, fuentes):
+    """Toda fuente citada en el cuerpo debe figurar (por DOI o URL) en el archivo de bibliografia."""
+    nombre = cfg.get("archivo")
+    if nombre not in caps or fuentes is None:
+        return
+    texto = " ".join(caps[nombre]).lower()
+    por_clave = {str(f.get("clave")): f for f in fuentes.get("fuentes", [])}
+    vistas = {}
+    for arch in archivos:
+        if arch == nombre:
+            continue
+        for linea in caps.get(arch, []):
+            for g in _RE_GRUPO_CITA.finditer(linea):
+                for clave in _RE_CLAVE_CITA.findall(g.group(1)):
+                    vistas.setdefault(clave, arch)
+    for clave, donde in sorted(vistas.items()):
+        f = por_clave.get(clave)
+        if f is None:
+            continue                     # D-CITA ya lo informa
+        pistas = [str(f[c]).lower().rstrip("/") for c in ("doi", "url") if f.get(c)]
+        if pistas and not any(p in texto for p in pistas):
+            inf.defecto("D-FORMATO/bibliografia", donde, f"la fuente citada `{clave}` no figura en {nombre}")
+
+
+def _formato(inf, caps, normativa, fuentes):
+    cfg = (normativa or {}).get("formato")
+    if not isinstance(cfg, dict):
+        return
+    archivos = cfg.get("archivos") or [s["archivo"] for s in (normativa or {}).get("secciones_obligatorias", [])]
+    indices = cfg.get("indices") or {}
+    leyendas = cfg.get("leyendas")
+    if leyendas:
+        vistas = _leyendas_y_fuentes(inf, caps, leyendas, archivos, indices.get("archivo"))
+        if indices:
+            _indices(inf, caps, indices, leyendas.get("tipos", []), vistas)
+    if cfg.get("elementos"):
+        _elementos(inf, caps, cfg["elementos"])
+    if cfg.get("apartados"):
+        _apartados(inf, caps, cfg["apartados"])
+    if cfg.get("sintaxis"):
+        _sintaxis(inf, caps, cfg["sintaxis"], archivos)
+    if cfg.get("bibliografia"):
+        _bibliografia(inf, caps, cfg["bibliografia"], archivos, fuentes)
+
+
+REGLAS = ("D-ESTRUCTURA", "D-PENDIENTE", "D-HECHO", "D-CITA", "D-DATOS", "D-LIMITE", "D-REVISION", "D-IA", "D-FORMATO")
 
 
 def validar_documento(directorio=DIR_POR_DEFECTO, raiz=RAIZ, entrega=False, por_defecto=False):
@@ -190,6 +429,7 @@ def validar_documento(directorio=DIR_POR_DEFECTO, raiz=RAIZ, entrega=False, por_
     _datos_personales(inf, caps)
     _limite(inf, caps, d["normativa"])
     _revision_e_ia(inf, d["normativa"], d["estado-sync"], d["declaracion-uso-ia"])
+    _formato(inf, caps, d["normativa"], d["fuentes"])
     return inf.cerrar(REGLAS)
 
 

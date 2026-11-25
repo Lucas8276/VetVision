@@ -156,6 +156,12 @@ Resolved by `specs/001-fcr-metadata-extraction/` (region code mapping, combined
   set via `dvc remote modify --local ...` — never in `.dvc/config`, which is
   committed and shared with the team.
 
+## Bitácoras
+
+Después de cada modificación relevante (código, configs, datos, documento) invocá el subagente `bitacora` para actualizar las bitácoras antes de dar la tarea por terminada.
+
+Las bitácoras viven en `docs/Bitacoras/` (solo locales: están en `.gitignore`, no se suben al repo público) (conjunta, Stiven = corridas y entrenamiento, Lucas = análisis de los entrenamientos). Las mantiene el agente de `.claude/agents/bitacora.md`; `scripts/bitacora_pendiente.sh` lista lo que falta registrar y un hook `Stop` en `.claude/settings.json` lo recuerda. Reglas: no inventar, `[completar]` si falta un dato, `(a confirmar)` si se infiere, evidencia con hash o ruta.
+
 ## Git: dos confirmaciones y datos personales
 
 - **Antes de cualquier `git commit`**: mostrar la lista exacta de archivos (`git status --short`

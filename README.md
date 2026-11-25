@@ -128,8 +128,9 @@ Los tres tienen test de regresión. Más contexto en [ENTRENAMIENTOS.md](ENTRENA
 | spec-kit | | Flujo de desarrollo guiado por especificaciones (ver más abajo) |
 
 **Declaradas en `requirements.txt` pero sin uso todavía** (no atribuirlas en la presentación):
-`albumentations` (no hay aumentación de datos), `pandas`, `dvc` (está inicializado pero sin remoto
-configurado, no versiona nada) y `onnxruntime` (el código no lo importa).
+`pandas` y `dvc` (está inicializado pero sin remoto configurado, no versiona nada). `albumentations`
+pasó a usarse el 2026-11-18 (`src/dataset.py::construir_augmentacion_entrenamiento`, `--augmentar`
+en `src/train.py`) y `onnxruntime` lo usa `app/` (MVP web) desde el commit `db25e43`.
 
 ## Cómo correrlo
 

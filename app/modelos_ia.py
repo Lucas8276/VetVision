@@ -26,6 +26,38 @@ DEFINICIONES = {
         "ruta": "models/etapa0_region.onnx",
         "clases": ["NO_TORAX", "TORAX"],
     },
+    # Etapa 1 (sano / no sano). Se exporta con `python -m src.export_onnx --etapa 1`, con 2 logits
+    # [SANO, NO_SANO]. Si el archivo no esta, la app arranca igual (queda "no disponible").
+    "etapa1_sano_no_sano": {
+        "papel": "hallazgos",
+        "ruta": "models/etapa1_sano_no_sano.onnx",
+        "clases": ["SANO", "NO_SANO"],
+        "hallazgo_por_clase": {"SANO": "sin_hallazgos", "NO_SANO": "no_sano"},
+        # No calibrada para el hospital de origen: en 932 placas de la UNNE la probabilidad de «no sano» no
+        # informa (con p < 0,3 el 63 % de las placas eran no sanas; con p > 0,7, el 73 %; prevalencia 68 %).
+        # Por eso su nivel se muestra siempre «baja» (ver `nivel_sin_calibrar`).
+        "calibrado": False,
+    },
+    # Etapa 2 (hallazgos multi-etiqueta). Se exporta con `python -m src.export_onnx --etapa 2`: un logit por
+    # hallazgo (orden = checkpoint["hallazgos"]) y la sigmoide se aplica aca. Un hallazgo se propone si su
+    # probabilidad supera `umbral`. Cada uno lo valida el veterinario.
+    # El umbral es 0,9 (conservador) y NO esta calibrado: con 0,5 el modelo propuso algun hallazgo en el 79 %
+    # de 90 placas sanas de la UNNE (y en el 84 % de 90 no sanas); con 0,9, en el 11 % y el 22 %
+    # (jpg reducido). Eleccion de visualizacion tomada despues de mirar esas placas, no es un resultado.
+    "etapa2_hallazgos": {
+        "papel": "hallazgos",
+        "tipo": "multietiqueta",
+        "ruta": "models/etapa2_hallazgos.onnx",
+        "umbral": 0.9,
+        "clases": ["alveolar_pattern", "bronchial_pattern", "cardiomegaly", "interstitial_pattern",
+                   "mass", "megaesophagus", "pleural_effusion", "pneumothorax"],
+        "hallazgo_por_clase": {
+            "alveolar_pattern": "patron_alveolar", "bronchial_pattern": "patron_bronquial",
+            "cardiomegaly": "cardiomegalia", "interstitial_pattern": "patron_intersticial",
+            "mass": "masa_nodulo", "megaesophagus": "megaesofago",
+            "pleural_effusion": "efusion_pleural", "pneumothorax": "neumotorax",
+        },
+    },
 }
 
 # Cortes de nivel de confianza, tomados de la calibracion medida de la Etapa 0 (docs/MEMORIA.md,
@@ -40,6 +72,18 @@ def nivel_de_confianza(confianza):
     if confianza >= UMBRAL_MEDIA:
         return "media"
     return "baja"
+
+
+def nivel_modelo_no_calibrado(probabilidad):
+    """Nivel para un modelo cuya probabilidad NO esta calibrada en el hospital de origen (Etapa 1): siempre
+    «baja», para no dar una falsa seguridad. La probabilidad se sigue mostrando."""
+    return "baja"
+
+
+def nivel_hallazgo_sin_calibrar(probabilidad):
+    """Nivel para los hallazgos de la Etapa 2: su probabilidad NO esta calibrada (el entrenamiento pondera
+    los positivos), asi que nunca se muestra como «alta»: como maximo «media»."""
+    return "media" if probabilidad >= UMBRAL_MEDIA else "baja"
 
 
 @dataclass
@@ -81,7 +125,8 @@ def _softmax(logits):
 class ModeloOnnx:
     """Modelo de inferencia real via ONNX Runtime. `papel`: "region" u "hallazgos"."""
 
-    def __init__(self, nombre, papel, ruta, clases, hallazgo_por_clase=None):
+    def __init__(self, nombre, papel, ruta, clases, hallazgo_por_clase=None, calibrado=True):
+        self.calibrado = calibrado
         self.nombre = nombre
         self.papel = papel
         self.ruta = Path(ruta)
@@ -110,6 +155,29 @@ class ModeloOnnx:
         )
 
 
+def _sigmoide(logits):
+    return 1.0 / (1.0 + np.exp(-logits))
+
+
+class ModeloOnnxMultietiqueta(ModeloOnnx):
+    """Modelo de hallazgos multi-etiqueta: un logit por clase; cada clase es una pregunta si/no."""
+
+    multietiqueta = True
+
+    def __init__(self, nombre, papel, ruta, clases, hallazgo_por_clase=None, umbral=0.5):
+        super().__init__(nombre, papel, ruta, clases, hallazgo_por_clase, calibrado=False)
+        self.umbral = float(umbral)
+
+    def predecir_hallazgos(self, ruta_imagen):
+        """Lista de (clase, probabilidad) de las clases que superan el umbral, de mayor a menor."""
+        sesion = self._cargar()
+        entrada = preparar_entrada(ruta_imagen)
+        salida = sesion.run(None, {sesion.get_inputs()[0].name: entrada})[0][0]
+        probabilidades = _sigmoide(np.asarray(salida, dtype=np.float64))
+        propuestos = [(c, float(p)) for c, p in zip(self.clases, probabilidades) if p >= self.umbral]
+        return sorted(propuestos, key=lambda x: x[1], reverse=True)
+
+
 class RegistroModelos:
     """Modelos disponibles por papel, mas el motivo de los que no se pudieron cargar."""
 
@@ -136,9 +204,15 @@ class RegistroModelos:
         for nombre, d in definiciones.items():
             ruta = Path(raiz) / d["ruta"]
             if ruta.is_file():
-                modelos.append(ModeloOnnx(nombre=nombre, papel=d["papel"], ruta=ruta,
-                                          clases=d["clases"],
-                                          hallazgo_por_clase=d.get("hallazgo_por_clase")))
+                if d.get("tipo") == "multietiqueta":
+                    modelos.append(ModeloOnnxMultietiqueta(
+                        nombre=nombre, papel=d["papel"], ruta=ruta, clases=d["clases"],
+                        hallazgo_por_clase=d.get("hallazgo_por_clase"), umbral=d.get("umbral", 0.5)))
+                else:
+                    modelos.append(ModeloOnnx(nombre=nombre, papel=d["papel"], ruta=ruta,
+                                              clases=d["clases"],
+                                              hallazgo_por_clase=d.get("hallazgo_por_clase"),
+                                              calibrado=d.get("calibrado", d["papel"] == "region")))
             else:
                 no_disponibles.append(
                     {"nombre": nombre, "papel": d["papel"], "motivo": "archivo_no_encontrado"})

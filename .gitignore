@@ -20,9 +20,22 @@ NOTAS-SPECKIT.md
 .claude/*
 !.claude/skills/
 !.claude/settings.json
+!.claude/agents/
 
 # Material privado de la entrega (modelo de negocio, finanzas, guias de la universidad): no se versiona
 docs/privado/
 docs/*.pdf
 docs/*.docx
 data/app/
+
+# Bitacoras del equipo: solo locales, no se suben al repo publico
+docs/Bitacoras/
+
+# Mapa pseudonimo -> id real de scripts/anonimizar_dataset_para_cloud.py: dato personal local,
+# nunca se versiona ni se sube, aunque alguien lo genere sin querer dentro del repo.
+*_mapa_pseudonimos.json
+
+# Salidas de entrenamiento (pesos, predicciones fuera de pliegue, logs): se guardan en Drive, no en el repo.
+etapa2/
+resultados_etapa1/
+resultados_etapa1_v2/

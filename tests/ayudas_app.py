@@ -56,6 +56,24 @@ class ModeloFalso:
         )
 
 
+class ModeloMultietiquetaFalso:
+    """Reemplaza a un modelo de hallazgos multi-etiqueta: devuelve una lista fija de (clase, prob)."""
+
+    multietiqueta = True
+
+    def __init__(self, nombre="etapa2_falsa", propuestos=None, hallazgo_por_clase=None):
+        self.nombre = nombre
+        self.papel = "hallazgos"
+        self.huella = "e" * 64
+        self.propuestos = list(propuestos or [])
+        self.hallazgo_por_clase = hallazgo_por_clase or {}
+        self.llamadas = 0
+
+    def predecir_hallazgos(self, ruta_imagen):
+        self.llamadas += 1
+        return list(self.propuestos)
+
+
 def crear_cliente(tmp_path, modelos=None, no_disponibles=None, max_bytes=25 * 1024 * 1024,
                   min_lado_px=256):
     """Aplicacion completa con base temporal y modelos falsos. Devuelve (cliente, configuracion)."""

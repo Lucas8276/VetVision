@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VetVision AI · Presentación PFG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060b14; --ink:#e7edf6; --muted:#94a3b8; --acc:#2dd4bf; --acc2:#38bdf8; --tint:#0c1626; --borde:rgba(148,163,184,.16);
+  --dark:#04141a; --dark2:#0a1c26; --warn:#f87171; --wtint:#1f1114; --amb:#fbbf24; --atint:#1d1808;
+  --font:"IBM Plex Sans",system-ui,sans-serif; --tit:"Space Grotesk","IBM Plex Sans",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#02060c;overflow:hidden;font-family:var(--font);color:var(--ink)}
+#viewport{position:fixed;inset:0;display:grid;place-items:center}
+#stage{width:1280px;height:720px;position:relative;transform-origin:center center;overflow:hidden;background:var(--bg);border-radius:6px;box-shadow:0 20px 80px #000a;border:1px solid var(--borde)}
+.slide{position:absolute;inset:0;padding:56px 72px;display:flex;flex-direction:column;opacity:0;visibility:hidden;
+  transform:translateX(60px) scale(.985);transition:opacity .55s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s .6s}
+.slide.activa{opacity:1;visibility:visible;transform:none;transition:opacity .55s ease,transform .6s cubic-bezier(.2,.7,.2,1),visibility 0s}
+.slide.sale{transform:translateX(-60px) scale(.985)}
+.atras .slide{transform:translateX(-60px) scale(.985)}
+.atras .slide.sale{transform:translateX(60px) scale(.985)}
+.atras .slide.activa{transform:none}
+.dark{background:radial-gradient(1100px 560px at 85% 8%,#0f4a48 0%,transparent 60%),linear-gradient(135deg,var(--dark),var(--dark2));color:#fff}
+h1,h2,.card .n,.card .t,.barra .val{font-family:var(--tit)}
+h1{font-size:92px;font-weight:800;letter-spacing:-2px;line-height:1}
+h2{font-size:44px;font-weight:800;letter-spacing:-.8px;line-height:1.12;max-width:1080px}
+.kicker{font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin-bottom:14px}
+.sub{font-size:32px;color:#2dd4bf;margin-top:22px;font-weight:500}
+.autores{position:absolute;left:72px;bottom:56px;font-size:20px;color:#c4d6d8;line-height:1.5}
+.cuerpo{flex:1;display:flex;flex-direction:column;justify-content:center;gap:34px;padding-top:12px}
+.fila{display:grid;gap:26px}
+.c3{grid-template-columns:repeat(3,1fr)}
+.card{background:var(--tint);border:1px solid var(--borde);border-radius:18px;padding:28px 30px;min-height:190px;position:relative;overflow:hidden}
+.card.w{background:var(--wtint);border-color:#f8717144} .card.a{background:var(--atint)}
+.card .n{font-size:64px;font-weight:800;color:var(--acc);letter-spacing:-1.5px;line-height:1.05}
+.card.w .n{color:var(--warn)} .card.a .n{color:var(--amb)}
+.card .t{font-size:30px;font-weight:800;color:var(--acc);margin-bottom:12px}
+.card.w .t{color:var(--warn)}
+.card .l{font-size:21px;line-height:1.35;margin-top:10px;color:var(--ink)}
+ul.pts{list-style:none;display:flex;flex-direction:column;gap:14px}
+ul.pts li{font-size:25px;line-height:1.35;padding-left:34px;position:relative}
+ul.pts li::before{content:"";position:absolute;left:4px;top:.55em;width:13px;height:13px;border-radius:50%;background:var(--acc2)}
+ul.pts li b{color:var(--acc)}
+.tag{display:inline-block;font-size:16px;font-weight:700;padding:4px 12px;border-radius:999px;background:var(--tint);color:var(--acc);margin-right:8px}
+/* animacion escalonada */
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+.activa .reveal{opacity:1;transform:none;transition-delay:calc(var(--i,0)*.14s + .25s)}
+/* cascada */
+.cascada{display:flex;align-items:center;gap:10px}
+.nodo{flex:1;border-radius:20px;padding:20px 16px;text-align:center;font-size:20px;font-weight:700;line-height:1.25;border:2px solid var(--muted);background:#0a1220;min-height:130px;display:flex;flex-direction:column;justify-content:center}
+.nodo small{display:block;font-size:15px;font-weight:500;margin-top:6px;color:var(--muted)}
+.nodo.v{border-color:var(--acc);background:#0b2a2a}.nodo.am{border-color:var(--amb);background:var(--atint)}.nodo.az{border-color:var(--acc2);background:#0b1d2e}
+.flecha{font-size:34px;color:var(--muted);flex:0 0 auto}
+.rama{display:flex;gap:26px;align-items:stretch}
+.nota{font-size:20px;border-radius:16px;padding:16px 22px;flex:1;line-height:1.35}
+.nota.r{background:var(--wtint);border:2px solid var(--warn)}
+.nota.g{background:#0a1220;border:2px dashed var(--muted);color:var(--muted)}
+.leyenda{display:flex;gap:22px;font-size:17px;color:var(--muted)}
+.leyenda i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+/* barras */
+.barras{display:flex;flex-direction:column;gap:20px;position:relative;margin-top:6px}
+.barra{display:grid;grid-template-columns:420px 1fr 70px;align-items:center;gap:18px}
+.barra .nom{font-size:22px;line-height:1.25}
+.pista{height:38px;background:#142033;border-radius:10px;position:relative}
+.rel{height:100%;width:0;border-radius:10px;background:var(--acc);transition:width 1.1s cubic-bezier(.2,.8,.2,1) .6s}
+.barra.w .rel{background:var(--warn)}
+.activa .rel{width:var(--w)}
+.barra .val{font-size:30px;font-weight:800;color:var(--acc)} .barra.w .val{color:var(--warn)}
+.marca{position:absolute;left:72px;top:18px;display:flex;align-items:center;gap:10px;font-family:var(--tit);font-size:16px;color:var(--muted);z-index:10;text-decoration:none}
+.marca .lg{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04141a;display:grid;place-items:center;font-weight:700;font-size:15px}
+.marca b{color:var(--acc)}
+.btn{display:inline-block;margin-top:6px;background:linear-gradient(135deg,var(--acc),var(--acc2));color:#04141a;font-family:var(--tit);font-weight:700;font-size:24px;padding:14px 30px;border-radius:12px;text-decoration:none}
+.hf{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.hfi{display:grid;grid-template-columns:230px 1fr 64px 170px;align-items:center;gap:16px}
+.hfi .nom{font-size:21px;font-weight:600}
+.hfi .pista{height:24px;border-radius:8px}.hfi .rel{border-radius:8px}
+.hfi .val{font-family:var(--tit);font-size:24px;font-weight:700}
+.pill{font-size:16px;font-weight:700;text-align:center;border-radius:999px;padding:5px 0;border:1.5px solid}
+.g1{color:var(--acc);border-color:var(--acc);background:#2dd4bf18}.g2{color:var(--acc2);border-color:var(--acc2);background:#38bdf818}
+.g3{color:var(--amb);border-color:var(--amb);background:#fbbf2414}.g4{color:var(--warn);border-color:var(--warn);background:#f8717114}
+.hfi.g3x .rel{background:var(--amb)}.hfi.g4x .rel{background:var(--warn)}.hfi.g2x .rel{background:var(--acc2)}
+.pie{font-size:17px;color:var(--muted);line-height:1.4}
+.azar{position:absolute;top:-8px;bottom:-8px;left:calc(420px + 18px + (100% - 420px - 70px - 36px)*.5);width:0;border-left:3px dashed var(--ink);opacity:.55}
+.azar span{position:absolute;top:-26px;left:-22px;font-size:15px;font-weight:700;white-space:nowrap}
+/* fuga */
+.fuga{display:flex;align-items:center;gap:26px;background:#0a1220;border:1px solid var(--borde);border-radius:18px;padding:22px 30px;font-size:23px;line-height:1.35}
+.fuga .a{font-size:42px;font-weight:800;color:var(--muted);text-decoration:line-through;text-decoration-thickness:4px;text-decoration-color:var(--warn)}
+.fuga .b{font-size:42px;font-weight:800;color:var(--acc)}
+/* pasos */
+.paso{position:relative}
+.paso .num{position:absolute;right:22px;top:14px;font-size:90px;font-weight:800;color:#2dd4bf1f}
+/* chrome */
+#progreso{position:absolute;left:0;top:0;height:5px;background:linear-gradient(90deg,#2dd4bf,#38bdf8);width:0;transition:width .5s ease;z-index:10}
+#contador{position:absolute;right:26px;bottom:18px;font-size:15px;color:var(--muted);z-index:10}
+.dark ~ #contador{color:#9fb5b7}
+#ayuda{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:13px;color:#9bb;opacity:.0;transition:opacity .3s;pointer-events:none}
+body:hover #ayuda{opacity:.7}
+#notas{position:fixed;right:0;top:0;bottom:0;width:min(420px,38vw);background:#0b1517;color:#dfeaea;padding:26px 24px;overflow:auto;transform:translateX(100%);transition:transform .35s ease;z-index:20;font-size:17px;line-height:1.5;border-left:1px solid #1e3236}
+#notas.abierto{transform:none}
+#notas h3{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#2dd4bf;margin-bottom:8px}
+#notas .quien{display:inline-block;background:#17353a;color:#2dd4bf;border-radius:999px;padding:2px 12px;font-size:13px;font-weight:700;margin-bottom:12px}
+#reloj{font-variant-numeric:tabular-nums;font-size:30px;font-weight:800;color:#fff;margin-bottom:16px}
+#reloj small{font-size:13px;color:#8fa;font-weight:500;margin-left:8px}
+#fondoPuntos{position:absolute;inset:0;pointer-events:none;opacity:.35}
+body.plano *{transition:none!important;animation:none!important}
+@media print{html,body{overflow:visible;background:#fff}#viewport{position:static;display:block}#stage{transform:none!important;width:auto;height:auto;box-shadow:none;overflow:visible}
+  .slide{position:relative;opacity:1!important;visibility:visible!important;transform:none!important;page-break-after:always;width:1280px;height:720px}.reveal{opacity:1!important;transform:none!important}.rel{width:var(--w)!important}#notas,#progreso,#contador,#ayuda{display:none}}
+</style>
+</head>
+<body>
+<div id="viewport">
+<div id="stage">
+<div id="progreso"></div>
+<a class="marca" href="/#estudios" title="Volver a la demo (Esc)"><span class="lg">V</span><span>VetVision <b>AI</b> · volver a la demo</span></a>
+
+<!-- 1 PORTADA -->
+<section class="slide dark" data-quien="Stiven" data-min="0:20" data-notas="Buenas tardes. Somos Stiven y Lucas, y les presentamos VetVision AI: un apoyo al diagnóstico en radiografías de tórax de perros.">
+  <canvas id="fondoPuntos" width="1280" height="720"></canvas>
+  <div style="margin-top:150px">
+    <div class="kicker reveal" style="--i:0">Proyecto Final de Grado</div>
+    <h1 class="reveal" style="--i:1">VetVision AI</h1>
+    <div class="sub reveal" style="--i:2">Apoyo al diagnóstico en radiografías de tórax de perros</div>
+  </div>
+  <div class="autores reveal" style="--i:3">Stiven y Lucas<br>25/11/2026</div>
+</section>
+
+<!-- 2 QUE ES -->
+<section class="slide" data-quien="Stiven" data-min="1:00" data-notas="VetVision lee una radiografía de tórax de un perro y propone un borrador: si la placa parece sana y qué hallazgos ve. Lo importante es quién decide: siempre el veterinario matriculado, que valida, corrige o descarta cada propuesta. Y queremos ser claros desde el inicio: hoy es una demostración técnica, no un producto validado clínicamente.">
+  <div class="kicker">El proyecto</div>
+  <h2>VetVision AI propone un borrador de lectura y el veterinario decide</h2>
+  <div class="cuerpo"><div class="fila c3">
+    <div class="card reveal" style="--i:0"><div class="t">Qué hace</div><div class="l">Lee una radiografía de tórax de perro y propone si está sana y qué hallazgos ve.</div></div>
+    <div class="card reveal" style="--i:1"><div class="t">Quién decide</div><div class="l">El veterinario matriculado valida, corrige o descarta cada propuesta.</div></div>
+    <div class="card w reveal" style="--i:2"><div class="t">Qué no es</div><div class="l">No reemplaza el diagnóstico clínico. Hoy es una demostración técnica, no un producto validado.</div></div>
+  </div></div>
+</section>
+
+<!-- 3 DATOS -->
+<section class="slide" data-quien="Stiven" data-min="1:00" data-notas="Trabajamos con dos fuentes. La primera son nuestras propias placas: 8.158 estudios del Hospital de Clínicas de la UNNE, de 2018 a 2026, con 3.415 radiografías de tórax de perro. La segunda es VetXRay, un dataset público de otro hospital con licencia abierta, del que usamos 5.899 perros. Las placas de la UNNE entrenan la primera etapa, la puerta de tórax. VetXRay entrena la segunda y la tercera. Los datos de pacientes no salen del equipo hasta que estén anonimizados.">
+  <div class="kicker">Los datos</div>
+  <h2>Entrenamos con placas de la UNNE y con un dataset público, VetXRay</h2>
+  <div class="cuerpo"><div class="fila c3">
+    <div class="card reveal" style="--i:0"><div class="n" data-to="8158" data-dec="0">8.158</div><div class="l">estudios del Hospital de Clínicas (UNNE), años 2018 a 2026</div></div>
+    <div class="card reveal" style="--i:1"><div class="n" data-to="3415" data-dec="0">3.415</div><div class="l">radiografías de tórax de perro en la UNNE</div></div>
+    <div class="card reveal" style="--i:2"><div class="n" data-to="5899" data-dec="0">5.899</div><div class="l">perros de VetXRay (Zenodo, CC BY 4.0) usados para las Etapas 1 y 2</div></div>
+  </div>
+  <ul class="pts">
+    <li class="reveal" style="--i:3"><b>UNNE</b> entrena la puerta de tórax (Etapa 0). <b>VetXRay</b>, otro hospital, entrena las Etapas 1 y 2.</li>
+    <li class="reveal" style="--i:4">Los datos de pacientes no salen del equipo hasta anonimizarlos.</li>
+  </ul></div>
+</section>
+
+<!-- 4 ARQUITECTURA -->
+<section class="slide" data-quien="Stiven" data-min="1:15" data-notas="El sistema es una cascada de tres modelos. La Etapa 0 es una puerta: comprueba que la imagen sea un tórax canino; si no lo es, avisa y no propone nada. La Etapa 1 estima si la placa está sana o no. La Etapa 2 busca ocho hallazgos concretos, como derrame pleural o neumotórax. Verde significa validado para uso; ámbar, demostración técnica. Al final siempre está el veterinario. (Si falta tiempo: señalar solo la puerta y las dos etapas ámbar.)">
+  <div class="kicker">Arquitectura</div>
+  <h2>Tres modelos en cascada: primero se comprueba que sea tórax</h2>
+  <div class="cuerpo">
+    <div class="cascada">
+      <div class="nodo az reveal" style="--i:0">Radiografía<small>equipo FCR de la UNNE</small></div><div class="flecha reveal" style="--i:1">→</div>
+      <div class="nodo v reveal" style="--i:1">Etapa 0<small>¿es tórax de perro?<br>validada para uso</small></div><div class="flecha reveal" style="--i:2">→</div>
+      <div class="nodo am reveal" style="--i:2">Etapa 1<small>sano / no sano<br>demostración</small></div><div class="flecha reveal" style="--i:3">→</div>
+      <div class="nodo am reveal" style="--i:3">Etapa 2<small>8 hallazgos<br>demostración</small></div><div class="flecha reveal" style="--i:4">→</div>
+      <div class="nodo v reveal" style="--i:4">Veterinario<small>valida, corrige<br>o descarta</small></div>
+    </div>
+    <div class="rama reveal" style="--i:5">
+      <div class="nota r"><b>Si no es tórax:</b> aviso en pantalla (nunca bloquea) y sin hallazgos automáticos. Se cargan a mano.</div>
+      <div class="nota g"><b>Nube pública (prevista):</b> bloqueada hasta anonimizar los datos de pacientes.</div>
+    </div>
+    <div class="leyenda reveal" style="--i:6"><span><i style="background:var(--acc)"></i>validado para uso</span><span><i style="background:var(--amb)"></i>demostración técnica</span><span><i style="background:var(--acc2)"></i>datos y decisión</span></div>
+  </div>
+</section>
+
+<!-- 5 ETAPA 0 -->
+<section class="slide" data-quien="Lucas" data-min="1:30" data-notas="La puerta acierta 91,45 % medido con balanced accuracy, sobre 1.601 imágenes de pacientes que el modelo nunca vio. Su AUC es 94,5 % y en perros el acierto es 91,9 %. Un punto importante: nuestra primera medición daba 92,45 %, pero estaba inflada. Entrenamiento y validación se habían partido al azar por imagen, y 1.473 de las 1.603 imágenes de validación pertenecían a pacientes que también estaban en el entrenamiento. Corregimos la partición para que sea por paciente y la cifra bajó un punto. La fuga existía, pero era chica, y la detectó nuestro propio control.">
+  <div class="kicker">Etapa 0 · la puerta de tórax</div>
+  <h2>La puerta de tórax acierta 91,45 % con pacientes que nunca vio</h2>
+  <div class="cuerpo"><div class="fila c3">
+    <div class="card reveal" style="--i:0"><div class="n" data-to="91.45" data-dec="2" data-suf=" %">91,45 %</div><div class="l">balanced accuracy en 1.601 imágenes de validación</div></div>
+    <div class="card reveal" style="--i:1"><div class="n" data-to="94.5" data-dec="1" data-suf=" %">94,5 %</div><div class="l">AUC: distingue tórax de no tórax</div></div>
+    <div class="card reveal" style="--i:2"><div class="n" data-to="91.9" data-dec="1" data-suf=" %">91,9 %</div><div class="l">acierto en perros (1.352 imágenes)</div></div>
+  </div>
+  <div class="fuga reveal" style="--i:3"><span class="a">92,45 %</span><span>→</span><span class="b">91,45 %</span>
+    <span>Primera medición con fuga: 1.473 de 1.603 imágenes de validación compartían paciente con el entrenamiento. Al partir por paciente, la cifra bajó un punto.</span></div></div>
+</section>
+
+<!-- 6 ETAPAS 1 Y 2 -->
+<section class="slide" data-quien="Lucas" data-min="1:45" data-notas="Para las etapas siguientes usamos AUC, porque no depende de un umbral y no se engaña con clases desparejas. En perros de VetXRay, la Etapa 1 llega a 0,81 y el derrame pleural, en la Etapa 2, a 0,94. Pero cuando probamos la Etapa 1 sobre nuestras placas de la UNNE el AUC cae a 0,57, y 0,50 es el azar. El motivo más probable es el cambio de hospital y de equipo de rayos X. Por eso las Etapas 1 y 2 quedan como demostración técnica y no las presentamos como validadas.">
+  <div class="kicker">Etapas 1 y 2 · AUC (0,50 = azar)</div>
+  <h2>En perros de VetXRay discriminan bien; en la UNNE casi no</h2>
+  <div class="cuerpo">
+    <div class="barras" style="margin-top:34px">
+      <div class="azar"><span>azar 0,50</span></div>
+      <div class="barra reveal" style="--i:0;--w:81%"><div class="nom">Etapa 1: sano o no sano<br><small style="color:var(--muted)">perros de VetXRay</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.81" data-dec="2">0,81</div></div>
+      <div class="barra reveal" style="--i:1;--w:94%"><div class="nom">Etapa 2: derrame pleural<br><small style="color:var(--muted)">perros de VetXRay</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.94" data-dec="2">0,94</div></div>
+      <div class="barra w reveal" style="--i:2;--w:57%"><div class="nom">Etapa 1 sobre placas de la UNNE<br><small style="color:var(--muted)">otro hospital y otro equipo</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.57" data-dec="2">0,57</div></div>
+    </div>
+    <ul class="pts"><li class="reveal" style="--i:3">Cambian el hospital y el equipo de rayos X, y los modelos no se trasladan.</li>
+    <li class="reveal" style="--i:4">Por eso las Etapas 1 y 2 quedan como <b>demostración técnica</b>, no como validadas.</li></ul>
+  </div>
+</section>
+
+<!-- 6b CONFIANZA POR HALLAZGO -->
+<section class="slide" data-quien="Lucas" data-min="1:00" data-notas="Cada hallazgo de la Etapa 2 tiene un respaldo distinto. Derrame pleural y neumotórax son los más sólidos, con AUC de 0,94 y 0,93 en perros de VetXRay. El patrón alveolar es moderado. Intersticial, cardiomegalia y bronquial son débiles, y megaesófago y masa no son fiables: casi no llegan al umbral. El grado lo definimos nosotros a partir del AUC (mayor o igual a 0,90, entre 0,80 y 0,90, menor a 0,80 y menor a 0,70); no está calibrado ni validado clínicamente. En la aplicación, cualquier hallazgo propuesto se muestra con confianza media como máximo, y el veterinario siempre decide.">
+  <div class="kicker">Etapa 2 · confianza por hallazgo</div>
+  <h2>El derrame y el neumotórax son los hallazgos mejor respaldados</h2>
+  <div class="cuerpo" style="gap:16px">
+    <div class="hf">
+      <div class="hfi  reveal" style="--i:0;--w:94%"><div class="nom">Derrame pleural</div><div class="pista"><div class="rel"></div></div><div class="val">0,94</div><div class="pill g1">Mayor respaldo</div></div>
+      <div class="hfi  reveal" style="--i:0;--w:93%"><div class="nom">Neumotórax</div><div class="pista"><div class="rel"></div></div><div class="val">0,93</div><div class="pill g1">Mayor respaldo</div></div>
+      <div class="hfi g2x reveal" style="--i:1;--w:84%"><div class="nom">Patrón alveolar</div><div class="pista"><div class="rel"></div></div><div class="val">0,84</div><div class="pill g2">Moderado</div></div>
+      <div class="hfi g3x reveal" style="--i:1;--w:78%"><div class="nom">Patrón intersticial</div><div class="pista"><div class="rel"></div></div><div class="val">0,78</div><div class="pill g3">Débil</div></div>
+      <div class="hfi g3x reveal" style="--i:2;--w:77%"><div class="nom">Cardiomegalia</div><div class="pista"><div class="rel"></div></div><div class="val">0,77</div><div class="pill g3">Débil</div></div>
+      <div class="hfi g3x reveal" style="--i:2;--w:75%"><div class="nom">Patrón bronquial</div><div class="pista"><div class="rel"></div></div><div class="val">0,75</div><div class="pill g3">Débil</div></div>
+      <div class="hfi g4x reveal" style="--i:3;--w:69%"><div class="nom">Megaesófago</div><div class="pista"><div class="rel"></div></div><div class="val">0,69</div><div class="pill g4">No fiable</div></div>
+      <div class="hfi g4x reveal" style="--i:3;--w:67%"><div class="nom">Masa o nódulo</div><div class="pista"><div class="rel"></div></div><div class="val">0,67</div><div class="pill g4">No fiable</div></div>
+    </div>
+    <div class="pie reveal" style="--i:5">AUC por validación cruzada en perros de VetXRay (no en la UNNE). El grado surge del AUC: ≥ 0,90 mayor respaldo · 0,80 a 0,90 moderado · &lt; 0,80 débil · &lt; 0,70 no fiable. En la aplicación, un hallazgo se propone con p ≥ 0,9 y se muestra con confianza «media» como máximo.</div>
+  </div>
+</section>
+
+<!-- 7 APP -->
+<section class="slide" data-quien="Stiven" data-min="1:45" data-notas="La aplicación funciona en tres pasos: se sube la placa, se recibe el borrador con su confianza y el veterinario decide. La Etapa 1 se muestra siempre con confianza baja, y la Etapa 2 solo propone un hallazgo con probabilidad de 0,9 o más. Si la placa no es tórax, avisa y no propone hallazgos. Procesa una imagen en 0,12 segundos. DEMO (45 s): subir 03_ok_sano_unne, luego 07_ok_derrame_unne, y por último 01_rechazo_no_radiografia. Imágenes en docs/privado/demo/IMAGENES_DEMO/.">
+  <div class="kicker">La aplicación · demo en vivo</div>
+  <h2>La aplicación entrega un borrador con su nivel de confianza</h2>
+  <div class="cuerpo"><div class="fila c3">
+    <div class="card paso reveal" style="--i:0"><span class="num">1</span><div class="t">Sube</div><div class="l">La placa en jpg o png, con los datos del estudio.</div></div>
+    <div class="card paso reveal" style="--i:1"><span class="num">2</span><div class="t">Recibe</div><div class="l">Región, sano o no sano y hallazgos, cada uno con su confianza.</div></div>
+    <div class="card paso reveal" style="--i:2"><span class="num">3</span><div class="t">Decide</div><div class="l">El veterinario valida, corrige o descarta y cierra el informe.</div></div>
+  </div>
+  <ul class="pts">
+    <li class="reveal" style="--i:3">La Etapa 1 siempre se muestra con confianza <b>baja</b>; la Etapa 2 solo propone con p ≥ 0,9.</li>
+    <li class="reveal" style="--i:4">Si la placa no es tórax, avisa y no propone hallazgos. <b>0,12 s</b> por imagen.</li>
+  </ul>
+  <div class="reveal" style="--i:5"><a class="btn" href="/#nuevo">Abrir la demo en vivo →</a></div></div>
+</section>
+
+<!-- 8 LIMITES -->
+<section class="slide" data-quien="Stiven" data-min="1:00" data-notas="Antes de usarlo en consulta falta validación clínica: las Etapas 1 y 2 no se midieron con diagnósticos de la UNNE. Nos limitamos a perros porque no hay suficiente información de gatos y el desempeño fue peor. La anonimización sigue pendiente, y sin ella no se puede usar la nube. Hasta el cierre del 23 de diciembre vamos a seguir con la anotación junto a la radióloga colaboradora y el informe final.">
+  <div class="kicker">Límites y próximos pasos</div>
+  <h2>Falta anotación clínica de la UNNE antes de usarlo en consulta</h2>
+  <div class="cuerpo"><ul class="pts" style="gap:22px">
+    <li class="reveal" style="--i:0"><b>Sin validación clínica:</b> las Etapas 1 y 2 no se midieron con diagnósticos de la UNNE.</li>
+    <li class="reveal" style="--i:1"><b>Solo perros:</b> los gatos quedan fuera, con pocos datos y peor desempeño.</li>
+    <li class="reveal" style="--i:2"><b>Anonimización pendiente:</b> sin ella no se puede usar la nube.</li>
+    <li class="reveal" style="--i:3"><b>Hasta el cierre del 23/12:</b> más anotación con la radióloga colaboradora y el informe final.</li>
+  </ul></div>
+</section>
+
+<!-- 9 CIERRE -->
+<section class="slide dark" data-quien="Ambos" data-min="0:20" data-notas="Muchas gracias. Quedamos a disposición para las preguntas.">
+  <canvas class="puntos" width="1280" height="720" style="position:absolute;inset:0;opacity:.35"></canvas>
+  <div style="margin-top:200px">
+    <h1 class="reveal" style="--i:0;font-size:84px">Gracias. ¿Preguntas?</h1>
+    <div class="sub reveal" style="--i:1">Demostración técnica disponible en vivo</div>
+  </div>
+  <div class="autores reveal" style="--i:2;font-size:15px;max-width:1000px">Dataset VetXRay: Banzato et al., Zenodo, DOI 10.5281/zenodo.23762009 (CC BY 4.0)</div>
+</section>
+
+<div id="contador"></div>
+</div>
+</div>
+
+<aside id="notas"><div id="reloj">00:00<small>reloj de la charla</small></div><h3>Notas del orador</h3><div class="quien" id="nq"></div><div id="nt"></div></aside>
+<div id="ayuda">← → avanzar · Esc volver a la demo · N notas · F pantalla completa · R reiniciar reloj</div>
+
+<script>
+(function(){
+  const stage=document.getElementById('stage');
+  const slides=[...document.querySelectorAll('.slide')];
+  let i=0, previo=-1;
+  const prog=document.getElementById('progreso'), cont=document.getElementById('contador');
+  const nq=document.getElementById('nq'), nt=document.getElementById('nt'), notas=document.getElementById('notas');
+
+  function escala(){
+    const s=Math.min(innerWidth/1280, innerHeight/720)*0.98;
+    stage.style.transform='scale('+s+')';
+  }
+  addEventListener('resize',escala); escala();
+
+  function fmt(v,dec){return v.toLocaleString('es-AR',{minimumFractionDigits:dec,maximumFractionDigits:dec});}
+  function contar(el){
+    const to=parseFloat(el.dataset.to), dec=+el.dataset.dec||0, suf=el.dataset.suf||'';
+    if(document.body.classList.contains('plano')){el.textContent=fmt(to,dec)+suf;return;}
+    const t0=performance.now(), dur=1100;
+    (function paso(t){
+      const k=Math.min(1,(t-t0-350)/dur); const e=k<=0?0:1-Math.pow(1-k,3);
+      el.textContent=fmt(to*e,dec)+suf;
+      if(k<1) requestAnimationFrame(paso); else el.textContent=fmt(to,dec)+suf;
+    })(t0);
+  }
+
+  function ir(n){
+    n=Math.max(0,Math.min(slides.length-1,n)); if(n===i&&previo!==-1) return;
+    document.body.classList.toggle('atras', n<i);
+    previo=i; i=n;
+    slides.forEach((s,k)=>{
+      s.classList.toggle('activa',k===i);
+      s.classList.toggle('sale',k===previo&&k!==i);
+    });
+    slides[i].querySelectorAll('[data-to]').forEach(contar);
+    prog.style.width=((i)/(slides.length-1)*100)+'%';
+    const dark=slides[i].classList.contains('dark');
+    cont.style.color='#94a3b8';
+    cont.textContent=(i+1)+' / '+slides.length;
+    nq.textContent=slides[i].dataset.quien+' · '+slides[i].dataset.min;
+    nt.textContent=slides[i].dataset.notas||'';
+    history.replaceState(null,'','#'+(i+1));
+  }
+
+  addEventListener('keydown',e=>{
+    if(['ArrowRight','ArrowDown','PageDown',' ','Enter'].includes(e.key)){e.preventDefault();ir(i+1);}
+    else if(['ArrowLeft','ArrowUp','PageUp','Backspace'].includes(e.key)){e.preventDefault();ir(i-1);}
+    else if(e.key==='Home')ir(0); else if(e.key==='End')ir(slides.length-1);
+    else if(e.key==='n'||e.key==='N')notas.classList.toggle('abierto');
+    else if(e.key==='f'||e.key==='F'){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();}
+    else if(e.key==='r'||e.key==='R'){t0=Date.now();}
+    else if(e.key==='Escape'&&!document.fullscreenElement){location.href='/#estudios';}
+  });
+  stage.addEventListener('click',e=>{if(e.target.closest('a'))return;ir(e.clientX>innerWidth/2?i+1:i-1);});
+  let x0=null; addEventListener('touchstart',e=>{x0=e.touches[0].clientX;}); addEventListener('touchend',e=>{if(x0===null)return;const d=e.changedTouches[0].clientX-x0;if(Math.abs(d)>50)ir(i+(d<0?1:-1));x0=null;});
+
+  // reloj
+  let t0=Date.now(); const reloj=document.getElementById('reloj');
+  setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);reloj.firstChild.nodeValue=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');},500);
+
+  // fondo de puntos animado (portada y cierre)
+  document.querySelectorAll('canvas').forEach(cv=>{
+    const c=cv.getContext('2d'); const P=[...Array(46)].map(()=>({x:Math.random()*1280,y:Math.random()*720,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35}));
+    (function f(){
+      c.clearRect(0,0,1280,720);
+      P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>1280)p.vx*=-1;if(p.y<0||p.y>720)p.vy*=-1;c.fillStyle='#2dd4bf';c.beginPath();c.arc(p.x,p.y,2.2,0,7);c.fill();});
+      for(let a=0;a<P.length;a++)for(let b=a+1;b<P.length;b++){const d=Math.hypot(P[a].x-P[b].x,P[a].y-P[b].y);if(d<150){c.strokeStyle='rgba(127,214,210,'+(1-d/150)*.5+')';c.beginPath();c.moveTo(P[a].x,P[a].y);c.lineTo(P[b].x,P[b].y);c.stroke();}}
+      requestAnimationFrame(f);
+    })();
+  });
+
+  if(/[?&]plano/.test(location.search))document.body.classList.add('plano');
+  const h=parseInt(location.hash.slice(1),10);
+  ir(h>=1&&h<=slides.length?h-1:0);
+})();
+</script>
+</body>
+</html>

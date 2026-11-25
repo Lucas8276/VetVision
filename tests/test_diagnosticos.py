@@ -85,3 +85,22 @@ def test_etiqueta_desconocida_fuera_del_vocabulario_no_rompe():
 @pytest.mark.parametrize("texto", ["metastasis", "neumotorax", "cardiomegalia"])
 def test_cada_positivo_simple_da_no_sano(texto):
     assert etiquetar(texto, V).sano is False
+
+
+@pytest.mark.parametrize("texto,etiqueta", [
+    ("p. bronquial", "PATRON_BRONQUIAL"), ("p/bronquial", "PATRON_BRONQUIAL"),
+    ("p. alveolar", "PATRON_ALVEOLAR"), ("p. bronco alveolar", "PATRON_ALVEOLAR"),
+    ("p. bronquioalveolar", "PATRON_ALVEOLAR"), ("p. vasculares", "PATRON_VASCULAR"),
+    ("p/vascular", "PATRON_VASCULAR"), ("efsuion (?)", "EFUSION_PLEURAL"),
+])
+def test_abreviatura_p_es_patron(texto, etiqueta):
+    r = etiquetar(texto)
+    assert etiqueta in r.positivas and r.sano is False
+
+
+def test_s_barra_espacio_alt_es_normal():
+    assert etiquetar("s/ alt.").sano is True
+
+
+def test_s_p_sigue_siendo_normal_con_la_abreviatura_de_patron():
+    assert etiquetar("s/p").sano is True

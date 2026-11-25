@@ -10,14 +10,14 @@ from sklearn.metrics import balanced_accuracy_score
 from torch import nn, optim
 from torch.utils.data import DataLoader, Subset, random_split
 
-from src.dataset import VetVisionEtapa0Dataset, ETIQUETAS_A_IDX
+from src.dataset import VetVisionEtapa0Dataset, ETIQUETAS_A_IDX, construir_augmentacion_entrenamiento
 from src.model import build_model_etapa0
 from src.particion import PARTICION_POR_DEFECTO, PARTICIONES_VALIDAS, huella_particion, particion_por_grupos
 
 
 def train(data_dir, epochs=15, batch_size=8, lr=1e-4, val_split=0.2, freeze_backbone=True, seed=42,
           unfreeze_layers=None, backbone_lr_factor=0.1, split=PARTICION_POR_DEFECTO,
-          model_path="models/etapa0_region.pt", sobrescribir=False):
+          model_path="models/etapa0_region.pt", sobrescribir=False, augmentar=False):
     """unfreeze_layers: ver DenseNetEtapa0. backbone_lr_factor: los parametros
     del backbone que queden entrenables usan lr * backbone_lr_factor (mas
     bajo que la cabeza nueva), para no destruir los pesos preentrenados de
@@ -27,7 +27,10 @@ def train(data_dir, epochs=15, batch_size=8, lr=1e-4, val_split=0.2, freeze_back
     (specs/007-evaluacion-modelo); "imagen" es la particion al azar por imagen de las corridas
     1 a 3, que mezcla pacientes entre entrenamiento y validacion y solo se conserva para
     reproducirlas. model_path: donde se guarda el mejor checkpoint; no se pisa uno existente
-    salvo sobrescribir=True."""
+    salvo sobrescribir=True. augmentar: aplica flip/rotacion/brillo-contraste (ver
+    construir_augmentacion_entrenamiento) solo a las imagenes de entrenamiento en cada epoca;
+    validacion nunca se augmenta, para que val_balanced_acc siga siendo comparable con corridas
+    sin augmentacion."""
     if split not in PARTICIONES_VALIDAS:
         raise ValueError(f"split debe ser uno de {PARTICIONES_VALIDAS}")
     model_path = Path(model_path)
@@ -63,6 +66,7 @@ def train(data_dir, epochs=15, batch_size=8, lr=1e-4, val_split=0.2, freeze_back
 
     train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
     val_loader = DataLoader(val_ds, batch_size=batch_size)
+    augmentacion = construir_augmentacion_entrenamiento() if augmentar else None
 
     model = build_model_etapa0(
         num_classes=len(ETIQUETAS_A_IDX), freeze_backbone=freeze_backbone, unfreeze_layers=unfreeze_layers
@@ -90,6 +94,7 @@ def train(data_dir, epochs=15, batch_size=8, lr=1e-4, val_split=0.2, freeze_back
             "n_excluidos_desconocida": dataset.n_excluidos_desconocida,
             "split": split,
             "seed": seed,
+            "augmentar": augmentar,
             "n_grupos_train": len(grupos_train),
             "n_grupos_val": len(grupos_val),
             "n_grupos_compartidos": n_grupos_compartidos,
@@ -102,6 +107,7 @@ def train(data_dir, epochs=15, batch_size=8, lr=1e-4, val_split=0.2, freeze_back
 
         for epoch in range(epochs):
             model.train()
+            dataset.transform = augmentacion
             train_loss = 0.0
             for imgs, labels in train_loader:
                 imgs, labels = imgs.to(device), labels.to(device)
@@ -114,6 +120,7 @@ def train(data_dir, epochs=15, batch_size=8, lr=1e-4, val_split=0.2, freeze_back
             train_loss /= max(n_train, 1)
 
             model.eval()
+            dataset.transform = None
             val_loss = 0.0
             y_true, y_pred = [], []
             with torch.no_grad():
@@ -195,10 +202,14 @@ if __name__ == "__main__":
     parser.add_argument("--model-path", default="models/etapa0_region.pt")
     parser.add_argument("--sobrescribir", action="store_true",
                         help="Permite pisar un checkpoint existente en --model-path.")
+    parser.add_argument("--augmentar", action="store_true",
+                        help="Aplica flip horizontal, rotacion leve y brillo/contraste solo a las "
+                             "imagenes de entrenamiento en cada epoca (nunca a validacion).")
     args = parser.parse_args()
     unfreeze_layers = [s for s in args.unfreeze_layers.split(",") if s]
     train(
         args.data_dir, epochs=args.epochs, batch_size=args.batch_size, lr=args.lr, seed=args.seed,
         unfreeze_layers=unfreeze_layers, backbone_lr_factor=args.backbone_lr_factor,
         split=args.split, model_path=args.model_path, sobrescribir=args.sobrescribir,
+        augmentar=args.augmentar,
     )

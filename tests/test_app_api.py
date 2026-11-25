@@ -17,7 +17,7 @@ from app.modelos_ia import (
     normalizar_rango_xrv,
     preparar_entrada,
 )
-from ayudas_app import ModeloFalso, crear_cliente, imagen_sintetica, jpg_sintetico, png_sintetico, subir
+from ayudas_app import ModeloFalso, ModeloMultietiquetaFalso, crear_cliente, imagen_sintetica, jpg_sintetico, png_sintetico, subir
 
 RAIZ = Path(__file__).resolve().parent.parent
 
@@ -55,6 +55,13 @@ def test_la_interfaz_se_sirve_desde_el_mismo_proceso(cliente):
     assert "VetVision" in pagina.text
     assert cliente.get("/static/app.js").status_code == 200
     assert cliente.get("/static/estilos.css").status_code == 200
+
+
+def test_la_presentacion_se_sirve_desde_la_app_y_esta_enlazada(cliente):
+    pagina = cliente.get("/presentacion")
+    assert pagina.status_code == 200
+    assert "VetVision" in pagina.text and "Abrir la demo en vivo" in pagina.text
+    assert 'href="/presentacion"' in cliente.get("/").text
 
 
 # ---------------------------------------------------------------- carga
@@ -358,3 +365,164 @@ def test_paridad_onnx_pytorch_con_entrada_sintetica(tmp_path):
     assert salida_onnx.shape == salida_pt.shape == (1, 2)
     assert np.allclose(salida_onnx, salida_pt, atol=1e-3), (salida_onnx, salida_pt)
     assert int(salida_onnx.argmax()) == int(salida_pt.argmax())
+
+
+def test_etapa1_definida_en_el_registro_y_ausente_no_rompe_el_arranque(tmp_path):
+    """La Etapa 1 es una entrada del registro: sin su ONNX en disco la app arranca igual."""
+    d = DEFINICIONES["etapa1_sano_no_sano"]
+    assert d["papel"] == "hallazgos" and d["clases"] == ["SANO", "NO_SANO"]
+    registro = RegistroModelos.desde_definiciones(DEFINICIONES, raiz=tmp_path)  # tmp_path: sin models/
+    assert {x["nombre"] for x in registro.no_disponibles} >= {"etapa1_sano_no_sano"}
+
+
+def test_exportacion_etapa1_da_dos_logits_con_softmax_igual_a_sigmoide(tmp_path):
+    """El ONNX de Etapa 1 devuelve [0, logit]: softmax == [1 - sigmoid, sigmoid] del modelo original."""
+    torch = pytest.importorskip("torch")
+    ort = pytest.importorskip("onnxruntime")
+    pytest.importorskip("onnx")
+    xrv = pytest.importorskip("torchxrayvision")  # noqa: F841
+    from src.export_onnx import exportar_onnx_etapa1
+    from src.model import build_model_etapa0
+
+    for n_out in (1, 4):  # base (un logit) y variante multi-etiqueta
+        modelo = build_model_etapa0(2)
+        modelo.classifier = torch.nn.Linear(modelo.classifier.in_features, n_out)
+        torch.manual_seed(n_out)
+        torch.nn.init.normal_(modelo.classifier.weight, std=0.05)
+        ruta_pt, ruta_onnx = tmp_path / f"e1_{n_out}.pt", tmp_path / f"e1_{n_out}.onnx"
+        torch.save({"state_dict": modelo.state_dict(), "config": {"nombre": "prueba"}, "hallazgos": []}, ruta_pt)
+        exportar_onnx_etapa1(ruta_pt, ruta_onnx)
+
+        ruta_imagen = tmp_path / f"s{n_out}.jpg"
+        ruta_imagen.write_bytes(jpg_sintetico(800, 700, semilla=3))
+        entrada = preparar_entrada(ruta_imagen)
+        salida = ort.InferenceSession(str(ruta_onnx), providers=["CPUExecutionProvider"]).run(None, {"input": entrada})[0]
+        modelo.eval()
+        with torch.no_grad():
+            p = torch.sigmoid(modelo(torch.from_numpy(entrada))[:, 0]).item()
+        e = np.exp(salida[0] - salida[0].max())
+        sm = e / e.sum()
+        assert salida.shape == (1, 2)
+        assert np.allclose(sm, [1 - p, p], atol=1e-3), (sm, p)
+
+
+# ---------------------------------------------------------------- Etapa 2 (hallazgos multi-etiqueta)
+
+def test_etapa2_multietiqueta_propone_un_hallazgo_por_clase_y_reemplaza_a_los_genericos(tmp_path):
+    """Un hallazgo concreto de la Etapa 2 reemplaza al generico «no sano» de la Etapa 1; los niveles
+    no son calibrados, asi que nunca llegan a «alta»."""
+    etapa1 = ModeloFalso(nombre="etapa1_falsa", papel="hallazgos", etiqueta="NO_SANO",
+                         confianza=0.65, hallazgo_por_clase={"NO_SANO": "no_sano"})
+    etapa2 = ModeloMultietiquetaFalso(
+        propuestos=[("pleural_effusion", 0.97), ("mass", 0.55)],
+        hallazgo_por_clase={"pleural_effusion": "efusion_pleural", "mass": "masa_nodulo"})
+    cliente, _ = crear_cliente(tmp_path, modelos=[ModeloFalso(), etapa1, etapa2])
+    estudio = subir(cliente).json()
+    tipos = [h["tipo"] for h in estudio["hallazgos"]]
+    assert tipos == ["efusion_pleural", "masa_nodulo"]          # sin «no_sano»
+    assert [h["modelo"] for h in estudio["hallazgos"]] == ["etapa2_falsa", "etapa2_falsa"]
+    assert estudio["hallazgos"][0]["nivel"] == "media" and estudio["hallazgos"][0]["confianza"] == 0.97
+    assert estudio["hallazgos"][1]["nivel"] == "baja"
+    assert [m["nombre"] for m in estudio["modelos"]] == ["puerta_falsa", "etapa1_falsa", "etapa2_falsa"]
+    assert estudio["pendientes"] == 2 and estudio["puede_cerrarse"] is False
+
+
+def test_etapa2_sin_propuestas_deja_la_salida_de_la_etapa1(tmp_path):
+    etapa1 = ModeloFalso(nombre="etapa1_falsa", papel="hallazgos", etiqueta="NO_SANO",
+                         confianza=0.65, hallazgo_por_clase={"NO_SANO": "no_sano"})
+    etapa2 = ModeloMultietiquetaFalso(propuestos=[])
+    cliente, _ = crear_cliente(tmp_path, modelos=[ModeloFalso(), etapa1, etapa2])
+    estudio = subir(cliente).json()
+    assert [h["tipo"] for h in estudio["hallazgos"]] == ["no_sano"]
+
+
+def test_modelo_onnx_multietiqueta_aplica_sigmoide_y_umbral(monkeypatch, tmp_path):
+    from app import modelos_ia
+    from app.modelos_ia import ModeloOnnxMultietiqueta
+
+    ruta = tmp_path / "m.onnx"
+    ruta.write_bytes(b"x")
+
+    class Sesion:
+        def get_inputs(self):
+            return [type("E", (), {"name": "input"})()]
+
+        def run(self, _salidas, _entrada):
+            return [np.array([[3.0, -3.0, 0.0, 1.0]], dtype=np.float32)]
+
+    monkeypatch.setattr(modelos_ia, "preparar_entrada", lambda _ruta: np.zeros((1, 1, 4, 4), dtype=np.float32))
+    modelo = ModeloOnnxMultietiqueta(nombre="e2", papel="hallazgos", ruta=ruta,
+                                     clases=["a", "b", "c", "d"], umbral=0.5)
+    modelo._sesion = Sesion()
+    propuestos = modelo.predecir_hallazgos("cualquiera.jpg")
+    assert [c for c, _ in propuestos] == ["a", "d", "c"]            # ordenadas de mayor a menor
+    assert np.isclose(propuestos[0][1], 1 / (1 + np.exp(-3.0)))
+    assert modelo.multietiqueta is True
+
+
+def test_etapa2_definida_en_el_registro_con_clases_y_mapa_coherentes(tmp_path):
+    d = DEFINICIONES["etapa2_hallazgos"]
+    assert d["papel"] == "hallazgos" and d["tipo"] == "multietiqueta"
+    assert d["umbral"] == 0.9   # conservador: con 0,5 proponia hallazgos en la mayoria de las placas sanas de la UNNE
+    assert d["clases"] == ["alveolar_pattern", "bronchial_pattern", "cardiomegaly", "interstitial_pattern",
+                           "mass", "megaesophagus", "pleural_effusion", "pneumothorax"]
+    assert set(d["hallazgo_por_clase"]) == set(d["clases"])
+    registro = RegistroModelos.desde_definiciones(DEFINICIONES, raiz=tmp_path)   # sin models/: no rompe
+    assert "etapa2_hallazgos" in {x["nombre"] for x in registro.no_disponibles}
+
+
+def test_exportacion_etapa2_da_un_logit_por_hallazgo(tmp_path):
+    torch = pytest.importorskip("torch")
+    ort = pytest.importorskip("onnxruntime")
+    pytest.importorskip("onnx")
+    pytest.importorskip("torchxrayvision")
+    from src.export_onnx import exportar_onnx_etapa2
+    from src.model import build_model_etapa0
+
+    modelo = build_model_etapa0(2)
+    modelo.classifier = torch.nn.Linear(modelo.classifier.in_features, 8)
+    torch.manual_seed(2)
+    torch.nn.init.normal_(modelo.classifier.weight, std=0.05)
+    ruta_pt, ruta_onnx = tmp_path / "e2.pt", tmp_path / "e2.onnx"
+    torch.save({"state_dict": modelo.state_dict(), "config": {"nombre": "etapa2"}, "hallazgos": list("abcdefgh")}, ruta_pt)
+    exportar_onnx_etapa2(ruta_pt, ruta_onnx)
+
+    ruta_imagen = tmp_path / "s.jpg"
+    ruta_imagen.write_bytes(jpg_sintetico(800, 700, semilla=5))
+    entrada = preparar_entrada(ruta_imagen)
+    salida = ort.InferenceSession(str(ruta_onnx), providers=["CPUExecutionProvider"]).run(None, {"input": entrada})[0]
+    modelo.eval()
+    with torch.no_grad():
+        esperado = modelo(torch.from_numpy(entrada)).numpy()
+    assert salida.shape == (1, 8)
+    assert np.allclose(salida, esperado, atol=1e-3)
+
+
+def test_etapa1_sin_calibrar_muestra_siempre_nivel_baja_aunque_la_probabilidad_sea_alta(tmp_path):
+    """La probabilidad de la Etapa 1 no esta calibrada en el hospital de origen: aunque sea 0,97 el nivel es «baja»."""
+    assert DEFINICIONES["etapa1_sano_no_sano"]["calibrado"] is False
+    etapa1 = ModeloFalso(nombre="etapa1_falsa", papel="hallazgos", etiqueta="NO_SANO",
+                         confianza=0.97, hallazgo_por_clase={"NO_SANO": "no_sano"})
+    etapa1.calibrado = False   # como lo declara el registro real para la Etapa 1
+    cliente, _ = crear_cliente(tmp_path, modelos=[ModeloFalso(), etapa1])
+    hallazgo = subir(cliente).json()["hallazgos"][0]
+    assert hallazgo["confianza"] == 0.97 and hallazgo["nivel"] == "baja"
+
+
+def test_si_la_region_no_es_torax_no_se_proponen_hallazgos_automaticos(tmp_path):
+    """Sobre una imagen que la puerta de region rechaza no se corren los modelos de hallazgos (serian ruido):
+    el aviso lo explica y el veterinario puede cargarlos a mano."""
+    etapa1 = ModeloFalso(nombre="etapa1_falsa", papel="hallazgos", etiqueta="NO_SANO",
+                         confianza=0.97, hallazgo_por_clase={"NO_SANO": "no_sano"})
+    etapa2 = ModeloMultietiquetaFalso(propuestos=[("pleural_effusion", 0.99)],
+                                      hallazgo_por_clase={"pleural_effusion": "efusion_pleural"})
+    cliente, _ = crear_cliente(tmp_path, modelos=[ModeloFalso(etiqueta="NO_TORAX", confianza=0.99), etapa1, etapa2])
+    respuesta = subir(cliente)
+    assert respuesta.status_code == 201                     # sigue sin bloquear
+    estudio = respuesta.json()
+    assert estudio["hallazgos"] == []
+    assert etapa1.llamadas == 0 and etapa2.llamadas == 0    # ni siquiera se ejecutaron
+    assert [m["nombre"] for m in estudio["modelos"]] == ["puerta_falsa"]
+    aviso = next(a for a in estudio["avisos"] if a["codigo"] == "region_no_torax")
+    assert "No se proponen hallazgos automáticos" in aviso["mensaje"]
+    assert cliente.post(f"/api/estudios/{estudio['codigo']}/hallazgos", json={"tipo": "cardiomegalia"}).status_code == 201

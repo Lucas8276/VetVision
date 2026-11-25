@@ -79,6 +79,25 @@ En el texto: los números técnicos se escriben `{{hecho:clave}}`, las citas `[@
   En modo entrega todo `pendiente` pasa a `falla`.
 - **FR-012**: `python -m harness` (todo) DEBE incluir una sola línea de resumen del documento cuando el
   directorio privado existe, sin bloquear el trabajo sobre el código.
+- **FR-013 (D-FORMATO, numeración)**: las leyendas `Tabla N.` y `Figura N.` de los capítulos DEBEN numerarse
+  sin repetir ni saltear números (falla); un número con sufijo (`19-bis`) o fuera del orden de aparición se
+  informa como pendiente.
+- **FR-014 (D-FORMATO, leyenda y fuente)**: cada tabla Markdown DEBE tener una leyenda `Tabla N.` encima y una
+  línea `Fuente:` debajo; cada figura DEBE llevar `Fuente:` en su leyenda. Lo que falta se informa pendiente.
+- **FR-015 (D-FORMATO, índices)**: el índice de tablas y el de figuras de la preliminar DEBEN coincidir con las
+  leyendas del cuerpo: una leyenda ausente del índice es pendiente; una entrada sin leyenda, repetida, o un
+  encabezado de índice faltante es falla.
+- **FR-016 (D-FORMATO, elementos obligatorios)**: los elementos que exige la plantilla del PIF (portada,
+  resumen, índices, encabezado de cada capítulo, conclusiones, bibliografía, anexos, declaración de uso de
+  IA) se declaran en `formato.elementos` de `normativa.yaml` como patrones por archivo; el que falta es
+  pendiente. Cambiar un requisito no obliga a tocar código.
+- **FR-017 (D-FORMATO, apartados)**: los apartados `## N.M.` de cada capítulo numerado DEBEN llevar el número
+  del capítulo y seguir la secuencia sin saltos (falla).
+- **FR-018 (D-FORMATO, sintaxis)**: las citas DEBEN escribirse `[@clave]` o `[@a; @b]`; `(@a; @b)` es falla y
+  las citas contiguas en corchetes separados son pendiente. Un marcador `{{hecho:...}}` mal cerrado o un
+  `[PENDIENTE` sin cerrar es falla.
+- **FR-019 (D-FORMATO, bibliografía)**: toda fuente citada con DOI o URL en `fuentes.yaml` DEBE figurar en el
+  archivo de bibliografía (falla si no).
 
 ## Success Criteria *(mandatory)*
 
@@ -87,6 +106,8 @@ En el texto: los números técnicos se escriben `{{hecho:clave}}`, las citas `[@
 - **SC-003**: Sobre el documento real, el conteo de D-PENDIENTE coincide con el conteo manual del día de
   la importación (35 `[PENDIENTE` y 12 `[A completar`).
 - **SC-004**: `python -m harness` en verde.
+- **SC-005**: cada regla D-FORMATO tiene un test que la dispara y uno que no (`tests/test_harness_documento_formato.py`);
+  sin la sección `formato` en la normativa la regla no hace nada, y sin directorio privado sigue dando `sin_verificacion`.
 
 ## Assumptions
 

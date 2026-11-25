@@ -46,6 +46,8 @@ terminos:
   "patron bronquial": [PATRON_BRONQUIAL]
   "pb": [PATRON_BRONQUIAL]
   "patron vascular": [PATRON_VASCULAR]
+  "patron vasculares": [PATRON_VASCULAR]
+  "patron bronquioalveolar": [PATRON_ALVEOLAR]
   "congestion": [PATRON_VASCULAR]
   "patron intersticial": [PATRON_INTERSTICIAL]
   "efusion": [EFUSION_PLEURAL]
@@ -74,10 +76,16 @@ abreviaturas:
   "s/p": "sin particularidades"
   "s/alt": "sin alteraciones"
   "pb": "patron bronquial"
+  "s/ alt": "sin alteraciones"
+  # "p. bronquial", "p/alveolar", ...: "p." y "p/" son "patron" (confirmado por el equipo, 2026-11-21)
+  "p. ": "patron "
+  "p/": "patron "
 
 erratas:
   "nuemotorax": "neumotorax"
   "patrom": "patron"
+  "efsuion": "efusion"
+  "patron intestinal": "patron intersticial"
   "patronm": "patron"
 
 # Disparadores de negacion: la etiqueta que sigue inmediatamente despues NO cuenta como positiva.
