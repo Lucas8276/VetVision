@@ -5,6 +5,7 @@ opencv-python>=4.9
 albumentations>=1.4
 numpy>=1.26
 Pillow>=10.0
+pydicom>=2.4  # scripts/inspeccionar_metadatos.py (lectura de DICOM estándar)
 pylibjpeg>=2.0
 pylibjpeg-libjpeg>=2.1
 pandas>=2.2
