@@ -54,6 +54,10 @@ def main():
     ap.add_argument("--lr-cabeza", type=float, default=1e-3); ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
     from src.preprocessing import normalizar_jpg_veterinario
+    try:                       # el registro con MLflow es opcional (specs/009): si falta, la medicion sigue igual
+        from src import seguimiento as _seg
+    except Exception:  # noqa: BLE001
+        _seg = None
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.get_device_capability()[0] >= 8) else torch.float16
@@ -91,6 +95,8 @@ def main():
     for dato in datos:
         slug = dato.replace("+", "_mas_")
         res_path = out / f"resultados_{slug}.json"
+        sesion = (_seg.abrir_para_script("etapa1_comparacion.py", 1, args, dato, list(zip(u.grupo, fold)),
+                                         int(u.grupo.nunique()), sufijo=dato) if _seg else None)
         res = json.load(open(res_path)) if res_path.exists() else {}
         for metodo in metodos:
             for s in range(args.repeticiones):
@@ -118,6 +124,8 @@ def main():
                 print(f"RESULTADO {dato} {metodo} rep{s}: AUC por estudio {r['est_auc']} IC95 {r['est_auc_ic95_pacientes']} "
                       f"por pliegue {r['auc_por_pliegue']}", flush=True)
                 json.dump(res, open(res_path, "w"), indent=1)
+        if sesion:
+            sesion.cerrar(res_path)
     print("TERMINADO", flush=True)
 
 

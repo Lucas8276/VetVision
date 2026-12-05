@@ -12,6 +12,10 @@ Reutiliza src/ (partido por paciente, modelo, preprocesado); solo cambia COMO se
   * por defecto ENTRENA con esa correccion de hombro (--etiquetas-entrenamiento hombro); con
     'originales' reproduce las Corridas 4 a 8.
 El mejor checkpoint se elige por val_balanced_acc (originales), igual que src/train.py.
+
+Seguimiento con MLflow (opcional, nunca detiene el entrenamiento): cada corrida registra parametros, metricas por
+epoca, AUC final. En Colab los registros van a Drive (<carpeta de resultados>/mlflow/mlflow.db, experimento vetxray-etapa0), asi sobreviven
+al cierre de la sesion y se comparan despues en la computadora con `mlflow ui` (ver docs/MLFLOW.md).
 """
 import argparse
 import contextlib
@@ -32,6 +36,28 @@ from src.dataset import ETIQUETAS_A_IDX, VetVisionEtapa0Dataset  # noqa: E402
 from src.model import build_model_etapa0  # noqa: E402
 from src.particion import huella_particion, particion_por_grupos  # noqa: E402
 from src.preprocessing import normalizar_jpg_veterinario  # noqa: E402
+
+try:                                  # el registro es opcional: si la rama clonada no lo trae, se entrena igual
+    from src.seguimiento import Seguimiento, carpeta_por_defecto
+except Exception:  # noqa: BLE001
+    Seguimiento = carpeta_por_defecto = None
+
+
+class _SinSeguimiento:
+    """Reemplazo sin efecto cuando src/seguimiento.py no esta disponible."""
+
+    def iniciar(self, *a, **k):
+        print("MLflow desactivado (src/seguimiento.py no disponible en esta rama). El entrenamiento sigue.", flush=True)
+        return False
+
+    def epoca(self, *a, **k):
+        pass
+
+    def fin(self, *a, **k):
+        pass
+
+    def instalar_gancho(self):
+        pass
 
 
 class _Lector(torch.utils.data.Dataset):
@@ -106,6 +132,9 @@ def main():
                     "La metrica de validacion sigue siendo la de la UNNE (comparable con las corridas anteriores).")
     ap.add_argument("--extra-torax-particion", default="", help="particion.csv de VetXRay (FileName, PatientID) para elegir y separar por paciente.")
     ap.add_argument("--extra-n", type=int, default=2500, help="Cantidad de placas extra de torax a sumar.")
+    ap.add_argument("--mlflow", choices=["si", "no"], default="si", help="Registrar la corrida en MLflow (por defecto si).")
+    ap.add_argument("--mlflow-dir", default="", help="Carpeta del registro de MLflow. Vacio: <resultados en Drive>/mlflow en Colab, ./mlflow afuera.")
+    ap.add_argument("--nombre-corrida", default="", help="Nombre de la corrida en MLflow. Vacio: el nombre del archivo del modelo.")
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
@@ -199,6 +228,20 @@ def main():
     scaler = torch.amp.GradScaler("cuda") if dtype == torch.float16 else None
     print("precision:", {None: "fp32", torch.bfloat16: "bf16", torch.float16: "fp16"}[dtype], "| scheduler:", args.scheduler, flush=True)
 
+    seg = Seguimiento(0) if (Seguimiento and args.mlflow == "si") else _SinSeguimiento()
+    if args.mlflow == "si":
+        params = {("semilla" if k == "seed" else k): v for k, v in vars(args).items()
+                  if k not in ("mlflow", "mlflow_dir", "nombre_corrida", "seed")}
+        params["semilla"] = args.seed
+        params.update({"n_total": len(rutas), "n_train": len(idx_train), "n_val": len(idx_val), "grupos_compartidos": compartidos,
+                       "n_extra_train": len(idx_extra_train), "n_extra_val": len(idx_extra_val),
+                       "precision": {None: "fp32", torch.bfloat16: "bf16", torch.float16: "fp16"}[dtype]})
+        etiquetas = {"script": "entrenar_rapido_colab.py", "datos": "vetxray+unne" if args.extra_torax_dir else "unne",
+                     "huella_particion": huella}
+        seg.iniciar(args.mlflow_dir or (carpeta_por_defecto() if carpeta_por_defecto else "mlflow"),
+                    args.nombre_corrida or Path(args.model_path).stem, ckpt_dir, args.reanudar, etiquetas, params)
+        seg.instalar_gancho()
+
     def contexto():
         return torch.autocast(device_type="cuda", dtype=dtype) if dtype else contextlib.nullcontext()
 
@@ -278,7 +321,7 @@ def main():
         acc = float((pred == yv_orig).mean())
         bal = float(balanced_accuracy_score(yv_orig, pred))
         bal_corr = float(balanced_accuracy_score(yv_corr, pred))
-        seg = time.time() - t0
+        seg_epoca = time.time() - t0
         acc_extra = aceptacion_extra()
         # con placas extra, el mejor checkpoint pesa por igual la UNNE (balanced accuracy) y la aceptacion de las extra
         puntaje = bal if acc_extra is None else 0.5 * bal + 0.5 * acc_extra
@@ -289,10 +332,11 @@ def main():
             np.savez(model_path.with_name(model_path.stem + "_val_probs.npz"), y=yv_orig, y_corr=yv_corr, p=p, idx=np.array(idx_val))
         historial.append({"epoca": epoca + 1, "train_loss": perdida_train, "val_loss": perdida_val, "val_acc": acc,
                           "val_balanced_acc": bal, "val_balanced_acc_corr": bal_corr, "aceptacion_extra": acc_extra,
-                          "puntaje": puntaje, "segundos": seg})
+                          "puntaje": puntaje, "segundos": seg_epoca})
         print(f"epoch {epoca + 1}/{args.epochs} - train_loss {perdida_train:.4f} - val_loss {perdida_val:.4f} - val_acc {acc:.4f} "
               f"- val_balanced_acc {bal:.4f} - val_balanced_acc_corr {bal_corr:.4f}"
-              + ("" if acc_extra is None else f" - aceptacion_extra {acc_extra:.4f}") + f" - {seg:.0f} s ({len(orden) / seg:.0f} img/s)", flush=True)
+              + ("" if acc_extra is None else f" - aceptacion_extra {acc_extra:.4f}") + f" - {seg_epoca:.0f} s ({len(orden) / seg_epoca:.0f} img/s)", flush=True)
+        seg.epoca(historial[-1], epoca)
         if ckpt_dir:
             guardar_atomico({"epoca": epoca + 1, "huella_particion": huella, "seed": args.seed, "modelo": model.state_dict(), "optimizador": optimizer.state_dict(),
                              "scheduler": scheduler.state_dict() if scheduler else None, "scaler": scaler.state_dict() if scaler else None,
@@ -308,6 +352,12 @@ def main():
     print(f"mejor epoch: {mejor_epoca}/{args.epochs} (val_balanced_acc {h_mejor.get('val_balanced_acc', mejor_acc):.4f}{extra_txt}, "
           f"roc_auc {auc:.4f}) - guardando ese checkpoint, no el ultimo", flush=True)
     guardar_atomico(mejor_estado, model_path)
+    n_pac_val = len({grupos[i] for i in idx_val} - {None})
+    seg.fin({"auc": auc, "n": len(idx_val), "n_pacientes": n_pac_val,
+             "mejor_epoca": mejor_epoca, "mejor_val_balanced_acc": h_mejor.get("val_balanced_acc", mejor_acc),
+             "mejor_val_balanced_acc_corr": h_mejor.get("val_balanced_acc_corr"), "mejor_aceptacion_extra": h_mejor.get("aceptacion_extra"),
+             "mejor_puntaje": mejor_acc, "roc_auc": auc},
+            motivo_sin_auc=None if auc == auc else "una sola clase en la validacion")
 
 
 if __name__ == "__main__":

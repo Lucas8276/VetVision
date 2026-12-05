@@ -109,6 +109,10 @@ def main():
     ap.add_argument("--prueba", action="store_true", help="humo: 600 imagenes, 1 epoca")
     args = ap.parse_args()
     from src.preprocessing import normalizar_jpg_veterinario
+    try:                       # el registro con MLflow es opcional (specs/009): si falta, la medicion sigue igual
+        from src import seguimiento as _seg
+    except Exception:  # noqa: BLE001
+        _seg = None
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.get_device_capability()[0] >= 8) else torch.float16
@@ -122,6 +126,8 @@ def main():
     rutas = [Path(args.data_dir) / (Path(f).stem + ".jpg") for f in d.FileName]
     assert not [r for r in rutas if not r.exists()], "faltan imagenes"
     print(f"{len(d)} imagenes | {d.PatientID.nunique()} pacientes | no sano {d.nosano.mean():.1%} | hallazgos ({len(hall)}): {hall}", flush=True)
+    sesion = (_seg.abrir_para_script("vetxray_etapa2.py", 2, args, "vetxray", list(zip(d.PatientID, d.fold)), int(d.PatientID.nunique()))
+              if _seg else None)
     t = time.time()
     with ThreadPoolExecutor(args.workers) as ex:
         X = torch.from_numpy(np.stack(list(ex.map(lambda r: normalizar_jpg_veterinario(str(r)), rutas))))
@@ -145,6 +151,8 @@ def main():
         print(f"etapa2 fold {k + 1}/{len(folds)} listo ({time.time() - t:.0f} s)", flush=True)
     res = {"config": cfg, "hallazgos": hall, "n_imagenes": int(len(d)), "n_pacientes": int(d.PatientID.nunique()), **medir(d, Y, P, hall)}
     json.dump(res, open(out / "resultados_etapa2.json", "w"), indent=1)
+    if sesion:
+        sesion.cerrar(out / "resultados_etapa2.json")
     for h in hall:
         a, b = res["todas"][h], res["solo_no_sanas"][h]
         print(f"{h}: AUC todas {a['auc']} IC95 {a['ic95']} (n+={a['positivos']}) | solo no sanas {b['auc']} IC95 {b['ic95']}", flush=True)

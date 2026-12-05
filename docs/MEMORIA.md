@@ -11,8 +11,10 @@
 - VetVision AI ayuda a diagnosticar radiografías de perros y gatos. Es el Proyecto Final de Grado
   (PFG) de Stiven, con Lucas como compañero de equipo, y tiene intención de viabilidad comercial.
 - **Plazos vigentes (confirmados por el equipo el 2026-11-16):** el **miércoles 2026-11-25 se entrega el
-  documento completo y el MVP** funcionando de punta a punta; el **2026-12-12 es el cierre**: correcciones
-  incorporadas, repositorio congelado y defensa ensayada. El hito original del 2026-11-18 quedó desfasado.
+  documento completo y el MVP** funcionando de punta a punta; el **domingo 2026-12-13 es el cierre** (fecha
+  fijada por el autor el 2026-12-02; antes figuraba el 12/12): correcciones incorporadas, repositorio
+  congelado y defensa ensayada. Si para esa fecha no está todo listo, no se presenta y la fecha se
+  extiende. El hito original del 2026-11-18 quedó desfasado.
   Lo demostrable y evaluable pesa más que lo deseable. Plan: `docs/PLAN-DE-CIERRE.md`.
 - **Entrega:** Proyecto Integrador Final (PIF): un documento y un MVP. El contenido del documento, las
   guías de la universidad y el PDF son privados y **no se versionan** (`docs/privado/`).
@@ -42,6 +44,10 @@
   comandos `/speckit-*` en `.claude/skills/` (traducidos al español).
 - **Harness** (`python -m harness`): valida contratos `specs/*.spec.yaml` contra el código, guardia
   de datos personales y tests. Corre en hooks de Claude, hooks de git (opcionales) y CI.
+- **Seguimiento de mediciones con MLflow** (`specs/009-seguimiento-mediciones-mlflow`, `docs/MLFLOW.md`): un único
+  `mlflow.db` con un experimento por etapa (0, 1, 2); en Colab se trabaja local y se vuelca a Drive. Registrar nunca
+  interrumpe una medición y nunca guarda identificadores. Una diferencia menor que el desvío entre 3 semillas no se
+  considera mejora. `python -m harness seguimiento` verifica el contrato.
 
 ## Convenciones
 

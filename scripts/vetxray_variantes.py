@@ -160,6 +160,10 @@ def main():
     ap.add_argument("--prueba", action="store_true", help="humo: 600 imagenes, 1 epoca por variante")
     args = ap.parse_args()
     from src.preprocessing import normalizar_jpg_veterinario
+    try:                       # el registro con MLflow es opcional (specs/009): si falta, la medicion sigue igual
+        from src import seguimiento as _seg
+    except Exception:  # noqa: BLE001
+        _seg = None
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.get_device_capability()[0] >= 8) else torch.float16
@@ -174,6 +178,8 @@ def main():
     rutas = [Path(args.data_dir) / (Path(f).stem + ".jpg") for f in d.FileName]
     assert not [r for r in rutas if not r.exists()], "faltan imagenes"
     print(f"{len(d)} imagenes | {d.PatientID.nunique()} pacientes | no sano {y.mean():.1%} | hallazgos auxiliares ({len(hall)}): {hall}", flush=True)
+    sesion = (_seg.abrir_para_script("vetxray_variantes.py", 1, args, "vetxray", list(zip(d.PatientID, d.fold)), int(d.PatientID.nunique()))
+              if _seg else None)
     t = time.time()
     with ThreadPoolExecutor(args.workers) as ex:
         X = torch.from_numpy(np.stack(list(ex.map(lambda r: normalizar_jpg_veterinario(str(r)), rutas))))
@@ -212,6 +218,8 @@ def main():
     res["decisiones"], res["mejor_config"] = decisiones, mejor
     guardar()
     print("RECETA GANADORA:", mejor, flush=True)
+    if sesion:
+        sesion.cerrar(res_path)
 
     if args.final and not args.prueba:
         t = time.time()

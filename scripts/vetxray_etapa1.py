@@ -171,6 +171,10 @@ def main():
     for r in (Path(__file__).resolve().parent, Path(__file__).resolve().parent.parent, Path.cwd()):
         sys.path.insert(0, str(r))
     from src.preprocessing import normalizar_jpg_veterinario
+    try:                       # el registro con MLflow es opcional (specs/009): si falta, la medicion sigue igual
+        from src import seguimiento as _seg
+    except Exception:  # noqa: BLE001
+        _seg = None
 
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -186,6 +190,8 @@ def main():
     faltan = [r.name for r in rutas if not r.exists()]
     assert not faltan, f"faltan {len(faltan)} imagenes, ej. {faltan[:3]}"
     print(f"{len(d)} imagenes | {d.PatientID.nunique()} pacientes | no sano: {d.nosano.mean():.1%}", flush=True)
+    sesion = (_seg.abrir_para_script("vetxray_etapa1.py", 1, args, "vetxray", list(zip(d.PatientID, d.fold)), int(d.PatientID.nunique()), n=len(d))
+              if _seg else None)
     t = time.time()
     with ThreadPoolExecutor(args.workers) as ex:
         X = torch.from_numpy(np.stack(list(ex.map(lambda r: normalizar_jpg_veterinario(str(r)), rutas))))
@@ -237,6 +243,8 @@ def main():
         res["CONTROL_barajado_sonda"] = {"img_auc": round(_auc(dc.nosano.values, pc), 4)}
         print("CONTROL barajado (debe dar ~0,5):", res["CONTROL_barajado_sonda"], flush=True)
     json.dump(res, open(res_path, "w"), indent=1)
+    if sesion:
+        sesion.cerrar(res_path)
     print("TERMINADO", flush=True)
 
 

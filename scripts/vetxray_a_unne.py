@@ -66,6 +66,10 @@ def main():
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
     from src.preprocessing import normalizar_jpg_veterinario
+    try:                       # el registro con MLflow es opcional (specs/009): si falta, la medicion sigue igual
+        from src import seguimiento as _seg
+    except Exception:  # noqa: BLE001
+        _seg = None
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.get_device_capability()[0] >= 8) else torch.float16
@@ -85,6 +89,8 @@ def main():
     X = X.to(device) if device == "cuda" else X
     print(f"cache listo: {tuple(X.shape)} en {time.time() - t:.0f} s", flush=True)
 
+    sesion = (_seg.abrir_para_script("vetxray_a_unne.py", 1, args, "vetxray", [(g, "unne") for g in u.grupo], int(u.grupo.nunique()))
+              if _seg else None)
     n, m = len(d), len(u)
     tr, te = np.arange(n), np.arange(n, n + m)        # entrena con VetXRay, predice UNNE
     res_path = out / "resultados_unne.json"
@@ -108,6 +114,8 @@ def main():
         print("ensamble", res["ensamble"], flush=True)
     pd.DataFrame({"estudio": u.estudio, **{f"p_{k}": p for k, p in preds.items()}}).to_csv(out / "predicciones_unne.csv", index=False)
     json.dump(res, open(res_path, "w"), indent=1)
+    if sesion:
+        sesion.cerrar(res_path)
     print("TERMINADO", flush=True)
 
 

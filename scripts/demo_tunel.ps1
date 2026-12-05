@@ -28,7 +28,7 @@ $ErrorActionPreference = "Stop"
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path", "Machine") + ";" + [System.Environment]::GetEnvironmentVariable("Path", "User")
 
 if ((Get-NetTCPConnection -LocalPort $Puerto -State Listen -ErrorAction SilentlyContinue | Measure-Object).Count -eq 0) {
-    throw "No hay nada escuchando en el puerto $Puerto: ejecuta primero 'python -m app'."
+    throw "No hay nada escuchando en el puerto ${Puerto}: ejecuta primero 'python -m app'."
 }
 
 if ($ModoToken) {
@@ -36,6 +36,12 @@ if ($ModoToken) {
     $ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
     try { $token = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
     if ([string]::IsNullOrWhiteSpace($token)) { throw "Token vacio." }
+    # Si se pego el comando completo (cloudflared ... service install <token>) o con comillas/saltos de linea,
+    # se extrae solo el token: es base64 y empieza con «eyJ».
+    $m = [regex]::Match($token, 'eyJ[A-Za-z0-9_\-+/=]+')
+    if (-not $m.Success) { throw "Lo pegado no parece un token de tunel (deberia empezar con eyJ). Copia solo la cadena larga del panel." }
+    $token = $m.Value
+    Write-Host ("Token leido: {0} caracteres (un token normal tiene unos 150 a 300)." -f $token.Length) -ForegroundColor DarkGray
     Write-Host "Conectando el tunel... (Ctrl+C para cerrarlo)" -ForegroundColor Yellow
     $env:TUNNEL_TOKEN = $token          # cloudflared lo lee de la variable de entorno: no queda en la linea de comandos
     & cloudflared tunnel --no-autoupdate run

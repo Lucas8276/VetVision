@@ -32,8 +32,15 @@ mlflow ui                                       # view training runs at localhos
 # Harness de verificacion (spec 003): contratos + guardia de datos personales + tests
 python -m harness                 # todo; codigo 0 ok, 1 falla, 2 error interno del harness
 python -m harness contratos       # specs/*.spec.yaml vs codigo real
+python -m harness seguimiento     # contrato del registro de mediciones (MLflow) y sus corridas (spec 009)
 python -m harness guardia --preparados   # solo lo preparado para commit
 python scripts/instalar_hooks.py  # una vez por clon: activa .githooks (pre-commit / pre-push)
+
+# Seguimiento de mediciones con MLflow (spec 009, ver docs/MLFLOW.md): un mlflow.db, un experimento por etapa
+python -m src.seguimiento listar --db mlflow/mlflow.db     # corridas registradas
+python -m src.seguimiento resumir --db mlflow/mlflow.db    # media y desvio de la AUC entre semillas, por medicion
+python scripts/importar_mediciones_mlflow.py <resultados.json|carpeta> --etapa 1 --db mlflow/mlflow.db --param epocas=12
+python scripts/sincronizar_cuadernos.py notebooks/colab/<cuaderno>.ipynb --rama <rama>   # (no toca los de las Corridas 7 a 9)
 
 # Raw dataset extraction/classification (run dry-run first, always)
 python limpiar_datos_fcr.py <ruta_raiz>                       # simulation only, writes reporte_fcr.csv

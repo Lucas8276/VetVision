@@ -1,0 +1,41 @@
+# Contrato del registro de mediciones (spec 009). Lo lee `python -m harness seguimiento`:
+# compara estas listas con las constantes de src/seguimiento.py y valida un mlflow.db contra ellas.
+version: 1
+
+experimentos:
+  - vetxray-etapa0
+  - vetxray-etapa1
+  - vetxray-etapa2
+
+etiquetas_obligatorias:
+  - origen
+  - estado_medicion
+  - fuente
+  - commit
+  - script
+  - datos
+  - huella_particion
+  - grupo_semillas
+
+etiquetas_solo_importadas:
+  - parametros_reconstruidos
+  - parametros_desconocidos
+  - clave_importacion
+
+valores_permitidos:
+  origen: [registrada, importada]
+  estado_medicion: [terminada, fallida, incompleta]
+  fuente: [colab, local]
+  datos: [vetxray, unne, vetxray+unne, desconocido]   # «desconocido» solo para mediciones importadas
+
+metricas_terminada:      # una corrida terminada tiene `n` y `auc`, o `n` y la etiqueta motivo_sin_auc (las importadas pueden no traer `n`)
+  obligatorias: [n]
+  una_de: [auc, motivo_sin_auc]
+
+privacidad:
+  longitud_maxima_valor: 120
+  patrones_prohibidos_en_valores:     # mismos criterios que harness/guardia.py
+    - id_suelto           # 3 o 4 digitos, guion, 1 digito
+    - nombre_dicom        # APELLIDO^NOMBRE
+    - estudio_fcr         # FCR<numeros>
+  rutas: solo_nombre_de_archivo

@@ -142,6 +142,10 @@ def main():
     ap.add_argument("--solo-sonda", action="store_true", help="omite el fine-tuning (prueba rapida)")
     ap.add_argument("--workers", type=int, default=8)
     args = ap.parse_args()
+    try:                       # el registro con MLflow es opcional (specs/009): si falta, la medicion sigue igual
+        from src import seguimiento as _seg
+    except Exception:  # noqa: BLE001
+        _seg = None
     out = Path(args.out); out.mkdir(parents=True, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     dtype = torch.bfloat16 if (device == "cuda" and torch.cuda.get_device_capability()[0] >= 8) else torch.float16
@@ -151,6 +155,8 @@ def main():
     rutas = [Path(args.data_dir) / f"{s}.jpg" for s in d.stem]
     faltan = [r.name for r in rutas if not r.exists()]
     assert not faltan, f"faltan {len(faltan)} imagenes, ej. {faltan[:3]}"
+    sesion = (_seg.abrir_para_script("etapa1_colab.py", 1, args, "unne", [(g, "unne") for g in d.grupo], int(d.grupo.nunique()), n=int(d.estudio.nunique()))
+              if _seg else None)
     print(f"{len(d)} imagenes | {d.estudio.nunique()} estudios | {d.grupo.nunique()} pacientes | "
           f"no sano: {d.y_nosano.mean():.1%}", flush=True)
     t = time.time()
@@ -206,6 +212,8 @@ def main():
             res[f"finetune/{init}/RESUMEN"]["est_auc_ic95_bootstrap_pacientes"] = ic_bootstrap_pacientes(d, np.mean(P, axis=0))
             print(f"finetune/{init} RESUMEN", res[f"finetune/{init}/RESUMEN"], flush=True)
         guardar()
+    if sesion:
+        sesion.cerrar(res_path)
     print("TERMINADO", flush=True)
 
 
