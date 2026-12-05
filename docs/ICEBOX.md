@@ -69,3 +69,32 @@
 - **Imágenes de 14 bits:** la Etapa 2 rinde peor en los patrones sutiles (bronquial 0,680 frente a 0,775; intersticial 0,682 frente a 0,782). Las placas de la UNNE vienen de 16 bits, así que un mejor procesamiento de las imágenes de alta profundidad (otra ventana de contraste que el estirado por percentiles 2 a 98) podría ayudar en el hospital de origen. Hipótesis sin probar.
 - **Gatos:** cardiomegalia 0,609 frente a 0,767 en perros, con solo el 22 % de las imágenes. Más datos de gatos, o un modelo por especie, quedan como idea.
 - **Proyección VD:** la más escasa (782 imágenes) y la de peores resultados.
+
+## 10. Un solo modelo con las tres etapas, en vez de tres modelos separados (25/11/2026)
+
+Pregunta de Stiven en la conversación del 25/11/2026: «¿por qué 3 modelos distintos y no uno solo con las
+3?». Queda registrada a propósito: Stiven considera que podría dar mejores resultados a futuro.
+
+- **Idea:** un único cuerpo (DenseNet-121) con tres cabezas, una por etapa (aprendizaje multitarea), y/o
+  fusionar la Etapa 1 en la Etapa 2: «sano» equivale a «ninguno de los ocho hallazgos», así que la Etapa 1
+  es casi redundante. Hoy son tres redes de unos 29 MB cada una (84 MB en total, ONNX), entrenadas por
+  separado; compartir el cuerpo ahorraría unos 56 MB y una inferencia por imagen.
+- **Por qué hoy son tres modelos (no una decisión de diseño sino de orden de trabajo):**
+  - Los datos no se mezclaban: la UNNE tiene región pero casi no tiene diagnósticos (111 filas
+    etiquetables); VetXRay tiene sano/no sano y hallazgos, pero solo tórax y ningún «no tórax».
+  - Las preguntas son distintas (binaria, binaria, multietiqueta) y cada etapa se evalúa y promueve por
+    separado: la Etapa 0 está validada para uso; las Etapas 1 y 2 son demostración técnica.
+  - La puerta decide si las otras dos corren (lógica de la aplicación).
+  - Se construyeron una tras otra: primero la Etapa 0 y recién después las otras dos, con VetXRay.
+- **Qué habría que resolver:** entrenar con dos fuentes que tienen etiquetas distintas (máscara de pérdida
+  por fuente: cada placa aporta solo a las cabezas para las que tiene etiqueta); ponderar las pérdidas; el
+  cambio de dominio entre la UNNE y VetXRay (la Etapa 1 y 2 ya no se trasladan a la UNNE, AUC 0,57); y que un
+  reentrenamiento ya no permita promover una etapa sin tocar las demás.
+- **Cómo medirlo si se prueba:** mismo protocolo que las etapas actuales (partición por paciente, AUC con
+  IC95 por pacientes, regla de aceptación fijada de antemano) y comparar contra los modelos separados. Solo
+  se adopta si mejora o empata con menos costo, y si la puerta no empeora.
+- **Relación con otros ítems:** el 4 (Etapa 2 inicializada desde la Etapa 1) es un paso intermedio hacia
+  esto; la fusión de las Etapas 1 y 2 se puede probar primero, porque comparten los datos de VetXRay.
+- **Estado:** idea sin probar. No se hizo antes de la entrega del 25/11/2026 porque obliga a reentrenar y
+  volver a validar todo. **Especificado el 2026-11-25** en `specs/010-modelo-unico-tres-salidas/` (solo la
+  spec; no empieza hasta que el seguimiento de la spec 009 corra en Colab real y se importe el histórico).
