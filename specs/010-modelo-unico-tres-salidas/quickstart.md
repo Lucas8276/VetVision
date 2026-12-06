@@ -17,7 +17,7 @@ python -m harness                        # línea base: 0 fallas
 
 ```powershell
 pytest tests/test_unico_manifiesto.py tests/test_unico_particion.py tests/test_unico_imagen_comun.py -v
-pytest tests/test_unico_perdida.py tests/test_unico_decision.py tests/test_unico_png.py -v
+pytest tests/test_unico_perdida.py tests/test_unico_tres_salidas.py tests/test_unico_png.py tests/test_unico_png16.py -v
 ```
 
 Esperado: la partición no comparte ningún grupo entre roles; las 2.500 salen con la cuota por fuente (con un
@@ -27,19 +27,19 @@ una cabeza sin etiquetas en el lote da pérdida 0 sin NaN.
 ## 2. Prueba de humo del entrenador
 
 ```powershell
-python scripts/entrenar_unico.py --manifiestos tests/datos_sinteticos --cabezas 0+1+2 --alternativa a ^
-    --receta parcial --ponderacion igual --semilla 42 --epocas 1 --prueba --carpeta-resultados salida_prueba
-python -m src.seguimiento listar --db salida_prueba/mlflow.db
+python scripts/entrenar_unico.py --prueba --cabezas 0+1+2 --alternativa a --receta parcial --ponderacion igual ^
+    --semilla 42 --epocas 1 --carpeta-resultados salida_prueba --mlflow-dir salida_prueba/mlf
+python -m src.seguimiento listar --db salida_prueba/mlf/mlflow.db
 ```
 
 Esperado: **tres** corridas (una por experimento) unidas por `modelo_unico`, marcadas `humo=si`, con las 8 etiquetas
-obligatorias y las opcionales; un `.onnx` con tres salidas nombradas. Repetir con `--reanudar` no crea corridas
+obligatorias y las opcionales; un `.onnx` con tres salidas nombradas (`modelo_42.onnx`); como es de humo, **no** se registra como versión retadora. Repetir con `--reanudar` no crea corridas
 nuevas. Con `--mlflow no`, `resultados_42.json` queda idéntico byte a byte.
 
 ## 3. Prueba de fuente con dos «fuentes» sintéticas
 
 ```powershell
-python -m scripts.medir_fuente --manifiestos tests/datos_sinteticos --condiciones sin_igualar,ig1
+python scripts/medir_fuente.py --prueba --salida salida_fuente --mlflow no
 ```
 
 Esperado: con las dos fuentes sintéticas distintas solo en nitidez, la sonda de embeddings las separa
@@ -48,8 +48,8 @@ Esperado: con las dos fuentes sintéticas distintas solo en nitidez, la sonda de
 ## 4. Registro de modelos
 
 ```powershell
-python -m src.registro_modelos registrar --db salida_prueba/mlflow.db --modelo vetvision-unico --corrida <id>
-python -m src.registro_modelos listar --db salida_prueba/mlflow.db
+python -m src.registro_modelos registrar --db salida_prueba/mlf/mlflow.db --modelo vetvision-unico --onnx salida_prueba/modelo_42.onnx --corrida-origen prueba
+python -m src.registro_modelos listar --db salida_prueba/mlf/mlflow.db
 ```
 
 Esperado: una versión con `rol=retador`, firma de tres salidas y la corrida de origen; recargarla da la misma salida
@@ -59,7 +59,7 @@ que el ONNX original (diferencia ≤ 1e-3 y misma decisión en el 100 % de las p
 ## 5. Harness y privacidad
 
 ```powershell
-python -m harness seguimiento --db salida_prueba/mlflow.db
+python -m harness seguimiento --db salida_prueba/mlf/mlflow.db
 python -m harness guardia
 python -m harness
 ```
@@ -84,3 +84,9 @@ en los píxeles.
 2. Correr la corrida de humo; comprobar que aparece en `ResultadosdeEntrenamientoVetVision/mlflow/mlflow.db`.
 3. Seguir el orden H2 a H5 del plan. Un corte de sesión se resuelve volviendo a ejecutar la celda de lanzamiento
    (continúa desde la última época).
+
+## Resultado de recorrerla (2026-12-06, solo secciones 1 a 5; la 6 y la 7 necesitan los `.png` y Colab)
+
+- Humo del entrenador: 3 corridas `terminada` (`humo=si`), `modelo_42.onnx` con las tres salidas, sin versión retadora (corrida de humo).
+- Prueba de fuente sintética: `sin_igualar` 1,000; `ig1` 0,469; `ig1+variaciones` 0,542 (balanced accuracy de la sonda de embeddings; datos ficticios, no es un resultado del proyecto).
+- Registro de versiones: versión 1 de `vetvision-unico` con `rol=retador`; `python -m harness seguimiento`: 4 corridas verificadas, 0 fallas.

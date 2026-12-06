@@ -96,3 +96,80 @@ if __name__ == "__main__":
     else:
         exportar_onnx(args.model_path or "models/etapa0_region.pt",
                       args.output_path or "models/etapa0_region.onnx")
+
+
+class _SalidasNombradas(torch.nn.Module):
+    """Adapta ModeloMultitarea (devuelve un dict) a una tupla en el orden de `activas`, para nombrar las salidas del ONNX."""
+
+    def __init__(self, modelo):
+        super().__init__()
+        self.modelo = modelo
+
+    def forward(self, x):
+        s = self.modelo(x)
+        return tuple(s[n] for n in self.modelo.activas)
+
+
+def exportar_onnx_unico(model_path, output_path, cabezas="0+1+2", opset=18, base=None, n_features=None):
+    """ONNX del modelo de varias cabezas (specs/010): entrada `input` float32 [B,1,512,512], salidas nombradas
+    `region` [B,2], `triaje` [B,1] y/o `hallazgos` [B,6] (solo las cabezas pedidas). `model_path` es el state_dict que
+    guarda scripts/entrenar_unico.py (o un dict ya cargado). No toca los archivos de models/ ni las otras funciones."""
+    from src.multitarea import ModeloMultitarea
+
+    estado = model_path if isinstance(model_path, dict) else torch.load(model_path, map_location="cpu", weights_only=False)
+    modelo = ModeloMultitarea(cabezas, base=base, n_features=n_features)
+    modelo.load_state_dict(estado)
+    modelo.eval()
+    envuelto = _SalidasNombradas(modelo).eval()
+    nombres = list(modelo.activas)
+    torch.onnx.export(
+        envuelto,
+        torch.randn(1, 1, 512, 512),
+        str(output_path),
+        input_names=["input"],
+        output_names=nombres,
+        dynamic_axes={"input": {0: "batch_size"}, **{n: {0: "batch_size"} for n in nombres}},
+        opset_version=opset,
+        dynamo=False,
+    )
+    return nombres
+
+
+class _UnaCabeza(torch.nn.Module):
+    """Una sola cabeza de ModeloMultitarea con la salida `output` que la app ya espera (spec 004, FR-003)."""
+
+    def __init__(self, modelo, cabeza):
+        super().__init__()
+        self.modelo, self.cabeza = modelo, cabeza
+
+    def forward(self, x):
+        s = self.modelo(x)[self.cabeza]
+        if self.cabeza == "triaje":                          # 1 logit -> 2 logits [SANO, NO_SANO] = [0, logit], como _Etapa1DosLogits
+            return torch.cat([torch.zeros_like(s), s], dim=1)
+        return s
+
+
+ARCHIVO_POR_CABEZA = {"region": "etapa0_region.onnx", "triaje": "etapa1_sano_no_sano.onnx", "hallazgos": "etapa2_hallazgos.onnx"}
+
+
+def exportar_onnx_por_cabeza(model_path, carpeta, cabezas="0+1+2", opset=18, base=None, n_features=None):
+    """Un ONNX por cabeza con el formato de los modelos separados (entrada `input`, salida `output`). `carpeta` es
+    obligatoria y explicita: nunca se escribe en `models/` por omision. Devuelve {cabeza: ruta}."""
+    from pathlib import Path
+
+    from src.multitarea import ModeloMultitarea
+
+    estado = model_path if isinstance(model_path, dict) else torch.load(model_path, map_location="cpu", weights_only=False)
+    modelo = ModeloMultitarea(cabezas, base=base, n_features=n_features)
+    modelo.load_state_dict(estado)
+    modelo.eval()
+    carpeta = Path(carpeta)
+    carpeta.mkdir(parents=True, exist_ok=True)
+    rutas = {}
+    for cabeza in modelo.activas:
+        ruta = carpeta / ARCHIVO_POR_CABEZA[cabeza]
+        torch.onnx.export(_UnaCabeza(modelo, cabeza).eval(), torch.randn(1, 1, 512, 512), str(ruta), input_names=["input"],
+                          output_names=["output"], dynamic_axes={"input": {0: "batch_size"}, "output": {0: "batch_size"}},
+                          opset_version=opset, dynamo=False)
+        rutas[cabeza] = ruta
+    return rutas

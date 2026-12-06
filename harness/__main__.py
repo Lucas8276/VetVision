@@ -1,7 +1,8 @@
-"""python -m harness [contratos | guardia | documento | seguimiento | todo | hook <pre-commit|post-edit>]
+"""python -m harness [contratos | guardia | documento | seguimiento | promocion | todo | hook <pre-commit|post-edit>]
 
 documento [--dir RUTA] [--entrega]: verifica el documento de entrega (specs/005-harness-v2).
 seguimiento [--db RUTA]: contrato del registro de mediciones con MLflow y sus corridas (specs/009).
+promocion --corrida ID --db RUTA [--evidencia JSON]: compuertas G1 a G10 de un candidato (specs/010). Solo informa; no entra en `todo`.
 
 Codigos de salida: 0 sin fallas, 1 al menos una falla, 2 error interno del harness
 (nunca se interpreta como "paso").
@@ -106,7 +107,7 @@ def hook(evento):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="harness")
-    ap.add_argument("comando", nargs="?", default="todo", choices=["contratos", "guardia", "documento", "seguimiento", "todo", "hook"])
+    ap.add_argument("comando", nargs="?", default="todo", choices=["contratos", "guardia", "documento", "seguimiento", "promocion", "todo", "hook"])
     ap.add_argument("evento", nargs="?")
     ap.add_argument("--preparados", action="store_true")
     ap.add_argument("--archivos", nargs="+")
@@ -114,6 +115,9 @@ def main(argv=None):
     ap.add_argument("--dir", dest="directorio", help="documento: directorio a verificar")
     ap.add_argument("--raiz", help="documento: raiz contra la que se resuelven las fuentes de los hechos")
     ap.add_argument("--entrega", action="store_true", help="documento: todo pendiente bloquea")
+    ap.add_argument("--corrida", help="promocion: id de la corrida de MLflow a evaluar (G1 a G10; solo informa, no promueve)")
+    ap.add_argument("--evidencia", help="promocion: JSON con la evidencia medida aparte (control de fuente, paridad, latencia, felinos)")
+    ap.add_argument("--salida", help="promocion: carpeta donde se escribe promocion.json")
     ap.add_argument("--db", help="seguimiento: archivo mlflow.db a verificar (por defecto, mlflow/ y mlflow_colab/ si existen)")
     try:
         args = ap.parse_args(argv)
@@ -122,6 +126,12 @@ def main(argv=None):
     try:
         if args.comando == "hook":
             return hook(args.evento or "")
+        if args.comando == "promocion":
+            from harness import promocion
+
+            res = promocion.resultados(args.db, args.corrida, args.evidencia, args.salida)
+            _imprimir(res)
+            return codigo_de_salida(res)
         res = correr(args.comando, args.preparados, args.archivos, args.rapido,
                      args.directorio, args.entrega, args.raiz, args.db)
         _imprimir(res)

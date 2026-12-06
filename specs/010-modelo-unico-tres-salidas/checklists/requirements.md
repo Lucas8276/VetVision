@@ -31,6 +31,6 @@
 
 ## Notas
 
-- **Contraste con la constitution**: el Principio V se contrasta explícitamente; se recomienda una enmienda vía `/speckit-constitution` antes de implementar (decisión del equipo).
-- **A confirmar en `/speckit-plan`**: el criterio numérico exacto de «no peor / mejor» para las Etapas 1 y 2 (hoy: media ± 1 desvío entre semillas), cuando se conozcan los desvíos reales de la línea base.
-- **No empieza** hasta cumplir las precondiciones: seguimiento (spec 009) corrido en Colab real, histórico importado y línea base con 3 semillas.
+- **Contraste con la constitution** (actualizado 2026-12-06): la enmienda a la constitution v1.1.0 ya se hizo (commit dc53498); el Principio V quedó contrastado.
+- **Resuelto en el plan** (D13, `contracts/protocolo.yaml`, estado `propuesto`): el criterio numérico exacto de «no peor / mejor» para las Etapas 1 y 2 (hoy: media ± 1 desvío entre semillas), cuando se conozcan los desvíos reales de la línea base.
+- **Las precondiciones ya no bloquean el inicio de la implementación** (decisión del 2026-12-05: se avanza hasta donde se llegue). Siguen pendientes de ejecutar, y bloquean las corridas de comparación: seguimiento corrido en Colab real (T006), histórico importado (T005) y línea base con 3 semillas (T054).

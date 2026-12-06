@@ -123,3 +123,49 @@ def test_una_importada_sin_n_es_valida_pero_una_registrada_sin_n_no(tmp_path):
     archivo.write_text('{"CONTROL_barajado_sonda": {"img_auc": 0.5}}', encoding="utf-8")
     importar_archivo(archivo, 1, tmp_path / "mlf")
     assert _estados(seguimiento.validar_registro(tmp_path / "mlf" / "mlflow.db")) == ["ok"]
+
+
+# ---------- spec 010: etiquetas opcionales y experimento de modelos ----------
+def test_el_contrato_de_la_spec_010_coincide_con_el_codigo():
+    assert _estados(seguimiento.validar_contrato()) == ["ok"]
+    assert seguimiento.CONTRATO_UNICO.exists()
+
+
+def test_un_contrato_010_que_diverge_da_falla(tmp_path, monkeypatch):
+    contrato = yaml.safe_load(seguimiento.CONTRATO_UNICO.read_text(encoding="utf-8"))
+    contrato["etiquetas_opcionales"].append("etiqueta_inventada")
+    copia = tmp_path / "registro-unico.yaml"
+    copia.write_text(yaml.safe_dump(contrato), encoding="utf-8")
+    res = seguimiento._validar_contrato_unico(seguimiento.CONTRATO, copia)
+    assert _estados(res) == ["falla"] and "etiqueta_inventada" in res[0].esperado
+
+
+def test_una_corrida_con_etiquetas_opcionales_validas_da_ok(tmp_path):
+    registrar_medicion(0, "mezclada", tmp_path, {"script": "s.py", "datos": "vetxray+unne", "huella_particion": "a" * 12,
+                                                 "alternativa": "mezclada", "cabezas": "0", "huella_validacion": "b" * 12},
+                       {"semilla": 42}, {"auc": 0.9, "n": 10})
+    assert _estados(seguimiento.validar_registro(tmp_path / "mlflow.db")) == ["ok"]
+
+
+def test_una_etiqueta_opcional_fuera_de_valores_da_falla(tmp_path):
+    db = _valido(tmp_path / "mlf")
+    con = sqlite3.connect(db)
+    try:
+        con.execute("insert into tags (key, value, run_uuid) select 'cabezas', '9', run_uuid from tags where key = 'origen' limit 1")
+        con.commit()
+    finally:
+        con.close()
+    res = seguimiento.validar_registro(db)
+    assert "falla" in _estados(res) and any("cabezas" in r.mensaje for r in res)
+
+
+def test_el_experimento_de_modelos_no_exige_las_etiquetas_obligatorias_pero_si_privacidad(tmp_path):
+    mlflow.set_tracking_uri("sqlite:///" + str(tmp_path / "mlflow.db").replace("\\", "/"))
+    mlflow.set_experiment("vetvision-modelos")
+    with mlflow.start_run(run_name="vetvision-etapa0 v1"):
+        mlflow.set_tags({"rol": "retador", "promovible": "no"})
+    assert _estados(seguimiento.validar_registro(tmp_path / "mlflow.db")) == ["ok"]
+    with mlflow.start_run(run_name="vetvision-etapa0 v2"):
+        mlflow.set_tag("corrida_origen", "FCR" + "123")      # armado por partes: la guardia no marca el archivo
+    res = seguimiento.validar_registro(tmp_path / "mlflow.db")
+    assert "falla" in _estados(res) and not any("FCR123" in r.mensaje for r in res)

@@ -41,3 +41,9 @@ resultados_etapa1/
 resultados_etapa1_v2/
 mlflow_colab/
 *.db.tmp
+
+# Spec 010: manifiestos, cache de imagenes y salidas de prueba (datos; se guardan en Drive o local)
+manifiestos/
+cache_imagenes/
+salida_prueba/
+salida_png/

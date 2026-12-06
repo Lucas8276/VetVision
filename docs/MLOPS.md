@@ -256,6 +256,8 @@ Escribir una spec corta (`specs/011-etapa0-v2-protocolo/` o un anexo de la 007) 
 
 ### Fase 2. Entrenamiento reproducible y rastreado (esfuerzo M)
 
+**Estado (2026-12-06, spec 010):** implementado y probado con datos sintéticos (`scripts/entrenar_unico.py`, `src/seguimiento_unico.py`); **sin corrida real** todavía (corrida de origen: ninguna).
+
 Registrar en MLflow, además de lo que ya exige el contrato de la spec 009 (etiquetas obligatorias,
 huella de partición, semilla, `n`, IC95, estado):
 
@@ -274,6 +276,8 @@ en GPU no garantiza resultados idénticos bit a bit; el proyecto exige repetir d
 semillas, no igualdad exacta (no verificado experimentalmente acá).
 
 ### Fase 3. Compuertas de promoción automáticas (esfuerzo M)
+
+**Estado (2026-12-06, spec 010):** implementado como `python -m harness promocion --corrida ID --db RUTA` (`harness/promocion.py`, 18 pruebas). Solo informa; la evidencia que falta (control de fuente, paridad, latencia, felinos) cuenta como `sin_verificacion`, nunca como aprobada. Corrida de origen: ninguna (ningún candidato real evaluado).
 
 Un único comando (propuesta: `python -m harness promocion --corrida <id>` o `src/promover.py`) que lea el
 registro y diga **promovible / no promovible** con el motivo. Compuertas, inspiradas en la validación
@@ -297,6 +301,8 @@ Resultado: un archivo `promocion.json` en la carpeta de la corrida y una etiquet
 
 ### Fase 4. Registro de modelos liviano (esfuerzo S a M; opcional antes del 13/12)
 
+**Estado (2026-12-06, spec 010):** implementado en `src/registro_modelos.py` (versiones retadoras, alias `challenger` por mediana, `promover` con aprobación humana). Medido en este equipo con la Corrida 4: ≈ 29 MB por versión. Sin versiones reales registradas todavía.
+
 - Registrar cada candidato que **pase** la fase 3 como versión de un modelo (`vetvision-etapa0`), con
   `mlflow.onnx.log_model(..., signature=..., registered_model_name=...)` o registrando el `.onnx`
   como artefacto de la corrida.
@@ -309,6 +315,8 @@ Resultado: un archivo `promocion.json` en la carpeta de la corrida y una etiquet
 - La app **no** consulta MLflow; sigue cargando archivos de `models/`.
 
 ### Fase 5. Tarjeta de modelo y *datasheet* (esfuerzo S; entra en el cierre)
+
+**Estado (2026-12-06, spec 010):** pendiente; `scripts/tarjeta_modelo.py` (T071) solo se escribe si algún candidato pasa las compuertas.
 
 Generar desde el registro un `docs/modelos/etapa0-<versión>.md` (público, sin identificadores) con:
 uso previsto y fuera de alcance, datos (cantidades, fuentes, partición y huella), métricas con IC95 y

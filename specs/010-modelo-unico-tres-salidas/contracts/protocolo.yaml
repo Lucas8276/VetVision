@@ -1,0 +1,23 @@
+# Protocolo de la spec 010: umbrales y regla de decision. Se FIJA antes de entrenar el primer candidato (hito H2, tarea T035):
+# despues de eso no se cambia sin acuerdo explicito de Stiven y Lucas. Lo leen src/fuente.py, src/decision.py y
+# harness/promocion.py. Los numeros marcados `propuesto` son propuestas del autor de la spec, a confirmar con la primera medicion.
+version: 1
+estado: propuesto            # pasa a `congelado` en T035, con el hash del archivo como etiqueta regla_decision
+
+prueba_fuente:               # research D7
+  sonda_decisiva: embeddings
+  condicion_decisiva: ig1+variaciones
+  ba_maxima: 0.70            # propuesto: balanced accuracy maxima de la sonda sobre embeddings
+  baja_minima: 0.10          # propuesto: baja minima respecto de la condicion sin_igualar
+  pliegues: 5
+
+regla_decision:              # research D13
+  version: v1
+  piso_desvio: 0.005         # propuesto; a confirmar con los desvios reales de la linea base
+  no_peor: "media >= linea_base - max(1 desvio, piso)"
+  mejor: "media > linea_base + max(1 desvio, piso)"
+
+promocion:                   # compuertas G1 a G10 (spec 010, FR-012)
+  etapa0_balanced_accuracy_minima: 0.90
+  latencia_maxima_s: 2.0     # de punta a punta en CPU
+  paridad_onnx_atol: 0.001

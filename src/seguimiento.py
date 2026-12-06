@@ -36,6 +36,27 @@ VALORES_PERMITIDOS = {
     "datos": ("vetxray", "unne", "vetxray+unne", "desconocido"),
 }
 
+# Extension de la spec 010 (contracts/registro-unico.yaml): etiquetas OPCIONALES. Nunca son obligatorias: las
+# corridas de la spec 009 siguen siendo validas. Un test y el harness las comparan con el contrato.
+EXPERIMENTOS_ADICIONALES = ("vetvision-modelos",)
+ETIQUETAS_OPCIONALES = ("alternativa", "cabezas", "modelo_unico", "variante_imagen", "procesamiento", "receta", "ponderacion",
+                        "especie", "huella_ajuste", "huella_validacion", "regla_decision", "arbol_sucio", "rol", "promovible")
+VALORES_PERMITIDOS_OPCIONALES = {
+    "alternativa": ("a", "b", "c", "mezclada", "linea_base", "prueba_fuente"),
+    "cabezas": ("0", "1", "2", "1+2", "0+1+2"),
+    "variante_imagen": ("jpg454", "png16"),
+    "receta": ("completa", "parcial"),
+    "ponderacion": ("igual", "equilibrada", "no_aplica"),
+    "especie": ("perro",),
+    "rol": ("retador", "champion"),
+    "promovible": ("si", "no"),
+    "arbol_sucio": ("si", "no"),
+}
+# Lo que, ademas de los parametros, distingue una receta de otra: entra al grupo de semillas (FR-025).
+ETIQUETAS_EN_GRUPO = ("variante_imagen", "procesamiento", "receta", "ponderacion", "cabezas", "alternativa")
+_FORMA_HUELLA = re.compile(r"^(?:[0-9a-f]{12}|desconocida)$")
+ETIQUETAS_HUELLA = ("huella_ajuste", "huella_validacion")
+
 # Mismos criterios que harness/guardia.py (id suelto, nombre estilo DICOM, estudio FCR).
 _MAY = "A-ZÁÉÍÓÚÑ"
 PATRONES_IDENTIFICADOR = (
@@ -48,6 +69,9 @@ PARAMETROS_CONOCIDOS = frozenset({
     "semilla", "epocas", "batch", "lr_cabeza", "lr", "brazo", "metodo", "medicion", "n_extra", "scheduler",
     "unfreeze_layers", "backbone_lr_factor", "seed_particion", "etiquetas_entrenamiento", "precision",
     "n_total", "n_train", "n_val", "n_extra_train", "n_extra_val", "grupos_compartidos",
+    # spec 010
+    "receta", "cabezas", "ponderacion", "variante_imagen", "procesamiento", "n_vx_fuji", "n_vx_carestream",
+    "proporcion_vx_lote", "pesos_perdida",
 })
 # No identifican la receta ni la medición: cambian de una ejecución a otra sin ser algo distinto (rutas, hilos).
 _PARAMETROS_VOLATILES = frozenset({
@@ -117,10 +141,14 @@ def _hash(*partes):
     return hashlib.sha256(texto.encode("utf-8")).hexdigest()[:12]
 
 
-def grupo_semillas(etapa, script, nombre, datos, huella, parametros):
-    """Hash de lo que identifica la receta SIN la semilla: las corridas con igual grupo difieren solo en ella."""
+def grupo_semillas(etapa, script, nombre, datos, huella, parametros, extras=None):
+    """Hash de lo que identifica la receta SIN la semilla: las corridas con igual grupo difieren solo en ella.
+
+    `extras` (spec 010): etiquetas que tambien identifican la receta (variante de imagen, procesamiento, receta,
+    ponderacion, cabezas, alternativa). Sin extras el hash es el de siempre (las corridas viejas no cambian)."""
     estables = {k: v for k, v in (parametros or {}).items() if k not in _PARAMETROS_FUERA_DEL_GRUPO}
-    return _hash(etapa, script, nombre, datos, huella, estables)
+    extras = {k: v for k, v in (extras or {}).items() if v not in (None, "")}
+    return _hash(etapa, script, nombre, datos, huella, estables, extras) if extras else _hash(etapa, script, nombre, datos, huella, estables)
 
 
 def commit_actual():
@@ -151,11 +179,18 @@ def completar_etiquetas(etapa, etiquetas, parametros, nombre):
     for clave, validos in VALORES_PERMITIDOS.items():
         if e[clave] not in validos:
             raise ValueError(f"etiqueta {clave} invalida (permitidos: {', '.join(validos)})")
+    for clave, validos in VALORES_PERMITIDOS_OPCIONALES.items():
+        if clave in e and e[clave] not in validos:
+            raise ValueError(f"etiqueta {clave} invalida (permitidos: {', '.join(validos)})")
+    for clave in ETIQUETAS_HUELLA:
+        if clave in e and not _FORMA_HUELLA.match(str(e[clave])):
+            raise ValueError(f"etiqueta {clave} invalida: debe ser un hash de 12 caracteres")
     for k, v in list(e.items()):
         seguro = valor_seguro(v)
         e[k] = "rechazado" if seguro is None else seguro
     if "grupo_semillas" not in e:
-        e["grupo_semillas"] = grupo_semillas(etapa, e["script"], nombre, e["datos"], e["huella_particion"], parametros)
+        e["grupo_semillas"] = grupo_semillas(etapa, e["script"], nombre, e["datos"], e["huella_particion"], parametros,
+                                             {k: e[k] for k in ETIQUETAS_EN_GRUPO if k in e})
     return e
 
 

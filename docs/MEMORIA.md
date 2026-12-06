@@ -119,6 +119,7 @@
 - **Harness:** 158 tests; contratos con 12 campos `ok`, 4 secciones `pendiente` y 21 campos
   `sin_verificacion`. Nuevo subcomando `python -m harness documento` (verifica el documento de entrega:
   hechos, citas, datos personales, descargo, revisión humana). CI en verde.
+- **Modelo único con tres salidas** (`specs/010-modelo-unico-tres-salidas`, rama del mismo nombre, 2026-12-06): código, cuadernos de Colab (`colab_unico_00` a `03`), registro de versiones, tabla de decisión y compuertas G1 a G10 implementados y probados con datos sintéticos; **ninguna corrida real todavía**. El modelo oficial sigue siendo la Corrida 4 hasta que un candidato pase las compuertas y una persona lo apruebe. Detalle en `docs/MLFLOW.md`.
 - **Pendientes:** Etapa 1 (con el N real, exploratoria), spec de evaluación completo (incremento 2),
   anonimización, verificadores de contratos faltantes, Etapa 2 (necesita más anotación), revisión
   humana de los capítulos del documento reescritos esta madrugada.

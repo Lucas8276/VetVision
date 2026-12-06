@@ -72,6 +72,33 @@ Los cuadernos escriben los scripts con celdas `%%writefile` (copia pegada). Tras
 `git clone`. **Los cuadernos de las Corridas 7, 8, 8b y 9 están protegidos**: conservan el script con el que se corrieron
 (reproducibilidad) y el comando se niega a tocarlos; por eso esas corridas no están en MLflow salvo que se importen.
 
+## Modelo único con tres salidas (spec 010)
+
+Estado al 2026-12-06: **código y cuadernos listos y probados con datos sintéticos; ninguna corrida real todavía**
+(no hay cifras de resultados en esta sección: cada una se agrega con su corrida de origen).
+
+- **Un entrenamiento, varias corridas.** `scripts/entrenar_unico.py` registra con `src/seguimiento_unico.py` una corrida por
+  etapa (`vetxray-etapa0|1|2`) por cada entrenamiento, unidas por la etiqueta `modelo_unico`. El contrato de la spec 009 no
+  cambia; las etiquetas nuevas son **opcionales**: `alternativa` (`a`, `b`, `c`, `mezclada`, `linea_base`), `cabezas`,
+  `variante_imagen`, `procesamiento`, `receta`, `ponderacion`, `especie`, `huella_ajuste`, `huella_validacion`,
+  `regla_decision`, `arbol_sucio`, `rol`, `promovible`. Entran al grupo de semillas: variante de imagen, procesamiento,
+  receta, ponderación, cabezas y alternativa (así `jpg454` y `png16` nunca se promedian juntos).
+- **Versiones de modelo** (`src/registro_modelos.py`, experimento aparte `vetvision-modelos`, con sus artefactos en una
+  carpeta junto al `mlflow.db`). Cada corrida `terminada` y que no sea de humo registra su ONNX como versión
+  **retadora** de `vetvision-etapa0|1|2|unico`, con firma `float32 [-1,1,512,512]`. `challenger` marca la semilla con la
+  mediana del grupo. Costo medido el 2026-12-06 con el modelo de la Corrida 4: ≈ 29 MB por versión (≈ 0,9 GB para 3
+  semillas × unas 10 configuraciones). Nada se promueve solo.
+- **Promover** es una orden aparte: `python -m src.registro_modelos promover` exige `--aprobado-por`, un `promocion.json`
+  con `promovible=si` (`python -m harness promocion --corrida ID --db RUTA`, compuertas G1 a G10) y copia ONNX y `.pt`
+  en una sola operación (todo o nada). `marcar_champion` solo mueve el alias (documentar lo vigente o volver atrás).
+- **Comparar**: `python -m src.decision linea-base --db RUTA` (3 semillas y una sola huella por etapa) y
+  `python -m src.decision tabla --db RUTA --salida specs/010-modelo-unico-tres-salidas/decision.md` (tabla con las
+  corridas citadas; la regla v1 y el piso de 0,005 vienen de `contracts/protocolo.yaml`, estado `propuesto`).
+- **Cuadernos** (`notebooks/colab/colab_unico_00..03`): clonan la rama y llaman a los scripts del repositorio, no los copian
+  con `%%writefile`; **la rama debe estar subida a origin** para que Colab la encuentre.
+- **Qué no se midió**: nada de lo anterior corrió en Colab real. Falta la corrida de humo del seguimiento, la prueba de fuente,
+  la línea base y las alternativas (tareas T006, T033 a T035, T047, T054 y T062 de la spec).
+
 ## Límites conocidos
 
 - **Una sola sesión de Colab a la vez por carpeta de Drive.** Cada sesión parte de una copia de `mlflow.db` y la vuelca

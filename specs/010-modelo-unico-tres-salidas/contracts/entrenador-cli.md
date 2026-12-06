@@ -17,11 +17,21 @@ python scripts/entrenar_unico.py
     --reanudar                     # continúa la MISMA corrida desde la última época completa
     --prueba                       # humo: datos sintéticos, 1 época, humo=si en el registro
     --mlflow {si,no}
+    --mlflow-dir CARPETA           # registro de MLflow; vacio: <Drive>/mlflow en Colab, ./mlflow afuera
+    --nombre-corrida TEXTO
+    --n-vx N                       # placas de VetXRay para la cabeza de region; 0 = linea base solo UNNE (defecto 2500)
+    --sin-vetxray-region           # igual que --n-vx 0
+    --variaciones-aspecto {si,no}  # defecto si: variaciones de aspecto iguales para toda placa (D8)
+    --etiquetas-externas <csv>     # veredictos anonimos de la UNNE (stem, grupo, y_nosano): SOLO la evaluacion los lee (T5, FR-027)
+    --registrar-modelo {si,no}     # defecto si: exporta el ONNX y lo registra como version retadora si la corrida termino y no es de humo
+    --batch N  --lr X  --backbone-lr-factor X   # defectos: 16, el de la receta (completa 1e-4, parcial 1e-3), 0.1
+    --base {densenet,mini}         # mini: base diminuta solo para pruebas; --prueba la usa sola
+    --amp {auto,no}
 ```
 
 **Salidas** en `--carpeta-resultados`: `reanudar.pt` (por época), `modelo_<semilla>.pt`, `probs_<semilla>.npz`
 (probabilidades por placa, por cabeza y rol; sin nombres), `modelo_<semilla>.onnx` y `resultados_<semilla>.json`
-(métricas agregadas; el registro se alimenta de este mismo archivo). Nada de eso contiene identificadores.
+(métricas agregadas, `mejor_epoca` y huellas; el registro se alimenta de este mismo archivo). Nada de eso contiene identificadores.
 
 **Códigos de salida**: 0 terminó; 1 error de datos (placas faltantes, grupos compartidos entre roles, manifiesto
 inválido); 2 punto de control de otra partición o de otra semilla (no reanuda).

@@ -225,8 +225,8 @@ guardan en un `.npz` en Drive (no en el registro) para recalcular sin reentrenar
   su grupo; las otras quedan con `rol=retador` sin alias (FR-030). La Corrida 4 se registra como versión 1 de
   `vetvision-etapa0` con alias `champion`.
 - **Versión mínima**: el código usa la API de 3.x (`log_model(name=...)`). Se fija `mlflow>=3.0` en
-  `requirements.txt` en el mismo cambio **(a confirmar desde qué versión exacta existe `name=`; se verifica al
-  implementar)**. CI sigue sin instalar MLflow: los tests nuevos usan `pytest.importorskip("mlflow")`.
+  `requirements.txt` en el mismo cambio (2026-12-06: `name=` existe en `mlflow.onnx.log_model` de 3.16.0, la única versión probada; que
+  3.0 sea el mínimo se toma de la API de 3.x y **no se probó** con 3.0). CI sigue sin instalar MLflow: los tests nuevos usan `pytest.importorskip("mlflow")`.
 - **Promover** (mover `champion`, copiar a `models/`) es una orden aparte con aprobación humana, nunca
   automática (FR-013).
 

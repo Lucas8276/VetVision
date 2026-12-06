@@ -17,6 +17,7 @@ from harness import Resultado
 RAIZ = Path(__file__).resolve().parent.parent
 CONTRATO = RAIZ / "specs" / "009-seguimiento-mediciones-mlflow" / "contracts" / "registro-medicion.yaml"
 REGISTROS_POR_DEFECTO = (RAIZ / "mlflow" / "mlflow.db", RAIZ / "mlflow_colab" / "mlflow.db")
+CONTRATO_UNICO = RAIZ / "specs" / "010-modelo-unico-tres-salidas" / "contracts" / "registro-unico.yaml"
 VERIFICACION = "seguimiento"
 
 
@@ -39,17 +40,42 @@ def validar_contrato(ruta=CONTRATO):
             res.append(Resultado(VERIFICACION, "falla", ubicacion=f"{Path(ruta).name} > {campo}", regla="contrato = codigo",
                                  esperado=str(esperado), obtenido=str(obtenido),
                                  mensaje="el contrato del registro no coincide con src/seguimiento.py"))
+    res += _validar_contrato_unico(ruta)
     return res or [Resultado(VERIFICACION, "ok", ubicacion=Path(ruta).name, mensaje="contrato del registro = codigo")]
+
+
+def _validar_contrato_unico(ruta_009, ruta=None):
+    """Contrato de la spec 010 (etiquetas opcionales): se verifica solo junto al contrato real de la spec 009,
+    para que un contrato de prueba de la 009 no dependa de el. Si el archivo no existe, no hay nada que comparar."""
+    from src import seguimiento as codigo
+
+    ruta = Path(ruta or CONTRATO_UNICO)
+    if Path(ruta_009) != CONTRATO or not ruta.exists():
+        return []
+    contrato = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    pares = (
+        ("etiquetas_opcionales", list(codigo.ETIQUETAS_OPCIONALES)),
+        ("experimentos_adicionales", list(codigo.EXPERIMENTOS_ADICIONALES)),
+        ("valores_permitidos", {k: list(v) for k, v in codigo.VALORES_PERMITIDOS_OPCIONALES.items()}),
+    )
+    res = []
+    for campo, obtenido in pares:
+        if contrato.get(campo) != obtenido:
+            res.append(Resultado(VERIFICACION, "falla", ubicacion=f"{ruta.name} > {campo}", regla="contrato = codigo",
+                                 esperado=str(contrato.get(campo)), obtenido=str(obtenido),
+                                 mensaje="el contrato de la spec 010 no coincide con src/seguimiento.py"))
+    return res
 
 
 def _corridas(db):
     import mlflow
 
     mlflow.set_tracking_uri("sqlite:///" + str(Path(db).resolve()).replace("\\", "/"))
-    from src.seguimiento import EXPERIMENTOS
+    from src.seguimiento import EXPERIMENTOS, EXPERIMENTOS_ADICIONALES
 
     cliente = mlflow.MlflowClient()
-    experimentos = [e for e in (cliente.get_experiment_by_name(n) for n in EXPERIMENTOS.values()) if e]
+    nombres_exp = list(EXPERIMENTOS.values()) + list(EXPERIMENTOS_ADICIONALES)
+    experimentos = [e for e in (cliente.get_experiment_by_name(n) for n in nombres_exp) if e]
     if not experimentos:
         return [], {}
     corridas = mlflow.search_runs(experiment_ids=[e.experiment_id for e in experimentos], output_format="list")
@@ -57,8 +83,8 @@ def _corridas(db):
 
 
 def validar_registro(db):
-    from src.seguimiento import (ETIQUETAS_OBLIGATORIAS, ETIQUETAS_SOLO_IMPORTADAS, PATRONES_IDENTIFICADOR,
-                                 VALORES_PERMITIDOS)
+    from src.seguimiento import (ETIQUETAS_HUELLA, ETIQUETAS_OBLIGATORIAS, ETIQUETAS_SOLO_IMPORTADAS, EXPERIMENTOS_ADICIONALES,
+                                 PATRONES_IDENTIFICADOR, VALORES_PERMITIDOS, VALORES_PERMITIDOS_OPCIONALES, _FORMA_HUELLA)
 
     db = Path(db)
     if not db.exists():
@@ -71,6 +97,23 @@ def validar_registro(db):
     for r in corridas:
         t, m, p = r.data.tags, r.data.metrics, r.data.params
         ubic = f"{nombres.get(r.info.experiment_id, '?')}/{t.get('mlflow.runName', '?')} [{r.info.run_id[:8]}]"
+        # las versiones de modelo (vetvision-modelos) no son mediciones: solo se les revisa la privacidad y las etiquetas opcionales
+        es_modelo = nombres.get(r.info.experiment_id) in EXPERIMENTOS_ADICIONALES
+        for clave, validos in VALORES_PERMITIDOS_OPCIONALES.items():
+            if t.get(clave) and t[clave] not in validos:
+                res.append(Resultado(VERIFICACION, "falla", ubic, "valores permitidos (opcionales)",
+                                     mensaje=f"{clave} fuera de los valores permitidos ({', '.join(validos)})"))
+        for clave in ETIQUETAS_HUELLA:
+            if t.get(clave) and not _FORMA_HUELLA.match(t[clave]):
+                res.append(Resultado(VERIFICACION, "falla", ubic, "huellas", mensaje=f"{clave} no es un hash de 12 caracteres"))
+        if es_modelo:
+            candidatos = {"nombre de la corrida": t.get("mlflow.runName", ""), **{f"etiqueta {k}": v for k, v in t.items()},
+                          **{f"parametro {k}": v for k, v in p.items()}}
+            for donde, valor in candidatos.items():
+                if any(pat.search(str(valor)) for pat in PATRONES_IDENTIFICADOR):
+                    res.append(Resultado(VERIFICACION, "falla", ubic, "sin identificadores de pacientes",
+                                         mensaje=f"{donde} tiene forma de identificador de paciente (valor no mostrado)"))
+            continue
         faltan = [e for e in ETIQUETAS_OBLIGATORIAS if not t.get(e)]
         if faltan:
             res.append(Resultado(VERIFICACION, "falla", ubic, "etiquetas obligatorias", mensaje="falta la etiqueta: " + ", ".join(faltan)))
