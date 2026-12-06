@@ -96,3 +96,67 @@ def test_el_script_de_humo_mide_las_tres_condiciones_y_registra_sin_identificado
     mlflow.set_tracking_uri("sqlite:///" + str(tmp_path / "mlf" / "mlflow.db").replace("\\", "/"))
     runs = mlflow.search_runs(experiment_names=["vetxray-etapa0"], output_format="list")
     assert len(runs) == 3 and all(r_.data.tags["alternativa"] == "prueba_fuente" and "fuente_ba_embeddings" in r_.data.metrics for r_ in runs)
+
+
+# ---------- escalera ig2 y diagnostico de la fuga (tarea T034) ----------
+def test_enmascarar_deja_solo_la_zona_pedida():
+    from src.fuente import enmascarar
+
+    img = np.random.default_rng(0).integers(0, 256, (512, 512), dtype=np.uint8)
+    m = round(512 * 0.15)
+    centro, periferia = enmascarar(img, "centro"), enmascarar(img, "periferia")
+    assert np.array_equal(centro[m:-m, m:-m], img[m:-m, m:-m]) and (centro[:m] == centro[0, 0]).all()
+    assert np.array_equal(periferia[:m], img[:m]) and (periferia[m:-m, m:-m] == periferia[256, 256]).all()
+    assert img.shape == centro.shape == periferia.shape
+
+
+def test_el_diagnostico_informa_solo_balanced_accuracy_y_conteos():
+    from src.fuente import diagnostico_de_fuga
+
+    r = diagnostico_de_fuga(_items(), _extractor, "ig1")
+    assert set(r) == {"geometria", "periferia", "centro"}
+    assert {"global", "unne_vs_vx_fuji", "unne_vs_vx_carestream8"} <= set(r["geometria"]["embeddings"])
+    assert all(0.0 <= r[z]["embeddings"]["global"] <= 1.0 for z in r)
+    assert "SINT" not in str(r)
+
+
+def test_la_geometria_delata_la_fuente_si_las_proporciones_son_distintas():
+    from src.fuente import diagnostico_de_fuga
+
+    rng = np.random.default_rng(0)
+    items = [("unne" if i % 2 else "vx_fuji", f"p{i}", rng.integers(0, 256, (300, 200 if i % 2 else 260), dtype=np.uint8)) for i in range(60)]
+    assert diagnostico_de_fuga(items, _extractor, "ig1")["geometria"]["embeddings"]["unne_vs_vx_fuji"] > 0.95
+
+
+def test_el_script_mide_la_escalera_ig2_y_el_diagnostico(tmp_path):
+    import json
+    import sys
+
+    import pytest
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    pytest.importorskip("torch")
+    from medir_fuente import main
+
+    assert main(["--prueba", "--salida", str(tmp_path / "s"), "--mlflow", "no", "--versiones", "ig1,ig2a,ig2b,ig2c,ig2d", "--diagnostico"]) == 0
+    r = json.loads((tmp_path / "s" / "prueba_fuente.json").read_text(encoding="utf-8"))
+    esperadas = {"sin_igualar"} | {f"{v}{s}" for v in ("ig1", "ig2a", "ig2b", "ig2c", "ig2d") for s in ("", "+variaciones")}
+    assert set(r["resultados"]) == esperadas and set(r["veredicto"]) == esperadas - {"sin_igualar"}
+    assert r["versiones"] == ["ig1", "ig2a", "ig2b", "ig2c", "ig2d"] and set(r["diagnostico"]) == {"version", "geometria", "periferia", "centro"}
+    assert "SINT" not in json.dumps(r)
+
+
+def test_cada_version_ig2_queda_registrada_como_una_corrida(tmp_path):
+    import sys
+
+    import pytest
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    pytest.importorskip("torch")
+    mlflow = pytest.importorskip("mlflow")
+    from medir_fuente import main
+
+    assert main(["--prueba", "--salida", str(tmp_path / "s"), "--mlflow", "si", "--mlflow-dir", str(tmp_path / "mlf"), "--versiones", "ig1,ig2a"]) == 0
+    mlflow.set_tracking_uri("sqlite:///" + str(tmp_path / "mlf" / "mlflow.db").replace("\\", "/"))
+    runs = mlflow.search_runs(experiment_names=["vetxray-etapa0"], output_format="list")
+    assert len(runs) == 5 and {r_.data.tags["procesamiento"] for r_ in runs} == {"sin_igualar", "ig1", "ig2a"}

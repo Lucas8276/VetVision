@@ -74,6 +74,40 @@ def evaluar_condicion(items, preparar_img, extractor, pliegues=5, semilla=0):
             "n_por_fuente": {f: int(fuentes.count(f)) for f in sorted(set(fuentes))}, "n_pacientes": len(set(grupos))}
 
 
+def enmascarar(img512, zona, frac=0.15):
+    """Deja ver solo una zona de la placa de 512 x 512 y tapa el resto con su gris medio.
+    `centro`: tapa una banda de `frac` en cada lado. `periferia`: tapa el centro y deja solo esa banda."""
+    out = img512.copy()
+    m = int(round(img512.shape[0] * frac))
+    gris = int(img512.mean())
+    if zona == "centro":
+        out[:m, :] = gris
+        out[-m:, :] = gris
+        out[:, :m] = gris
+        out[:, -m:] = gris
+    elif zona == "periferia":
+        out[m:-m, m:-m] = gris
+    else:
+        raise ValueError(f"zona desconocida: {zona!r}")
+    return out
+
+
+def diagnostico_de_fuga(items, extractor, version="ig1", pliegues=5, semilla=0):
+    """Donde esta la fuga: que tan bien se adivina la fuente usando SOLO una parte de la informacion (informativo; no decide).
+
+      * geometria: solo la proporcion ancho/alto de la placa original (no mira un solo pixel);
+      * periferia: embeddings viendo solo la banda del borde;  * centro: embeddings sin esa banda.
+    Si la periferia o la geometria ya adivinan casi todo, la fuga esta en bordes, marcas o formato y no en el tejido.
+    Devuelve solo balanced accuracy (global y por par), nunca nombres."""
+    fuentes = [f for f, _, _ in items]
+    grupos = [g for _, g, _ in items]
+    ratios = np.array([[im.shape[1] / im.shape[0]] for _, _, im in items], dtype=np.float64)
+    salida = {"geometria": {"embeddings": _por_sonda(ratios, fuentes, grupos, pliegues, semilla)}}
+    for zona in ("periferia", "centro"):
+        salida[zona] = evaluar_condicion(items, lambda im, z=zona: enmascarar(preparar(im, version), z), extractor, pliegues, semilla)
+    return salida
+
+
 def condiciones_de_la_prueba(version="ig1", variacion=None):
     """{condicion: funcion imagen cruda -> 512}. `variacion(img, rng)` aplica las variaciones de aspecto (D8)."""
     rng = np.random.default_rng(0)

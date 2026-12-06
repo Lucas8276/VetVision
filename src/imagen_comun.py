@@ -14,29 +14,82 @@ import cv2
 import numpy as np
 
 # Versiones del procesamiento comun. `None` (sin igualar) solo se usa como condicion de la prueba de fuente.
-VERSIONES = {"ig1": {"lado": 454, "p_bajo": 1.0, "p_alto": 99.0, "calidad_jpeg": 90}}
+# `ig1` es la de la spec 010. `ig2a` a `ig2d` (tarea T034) son una escalera ACUMULATIVA, un paso por version, que se prueba
+# SOLO si la prueba de fuente de `ig1` da `insuficiente`; cada una agrega un paso a la anterior:
+#   ig2a: recorte de bordes (filas y columnas casi uniformes + margen fijo)   ig2b: ecualizacion de histograma en vez del
+#   estiramiento por percentiles   ig2c: resolucion efectiva comun (baja y vuelve a subir)   ig2d: recorte cuadrado central.
+_BASE = {"lado": 454, "p_bajo": 1.0, "p_alto": 99.0, "calidad_jpeg": 90}
+VERSIONES = {
+    "ig1": dict(_BASE),
+    "ig2a": {**_BASE, "recortar_bordes": True},
+    "ig2b": {**_BASE, "recortar_bordes": True, "ecualizar": True},
+    "ig2c": {**_BASE, "recortar_bordes": True, "ecualizar": True, "lado_efectivo": 256},
+    "ig2d": {**_BASE, "recortar_bordes": True, "ecualizar": True, "lado_efectivo": 256, "cuadrar": True},
+}
 VARIANTES = ("jpg454", "png16")
 LADO_ENTRADA = 512
+MARGEN_BORDE = 0.04      # fraccion de cada lado que ig2a descarta ademas de las bandas uniformes
+STD_BORDE = 3.0          # una fila o columna del borde con desvio menor que esto se considera banda uniforme
+TOPE_RECORTE = 0.20      # las bandas uniformes nunca recortan mas de esta fraccion por lado
+
+
+def recortar_bordes(img, margen=MARGEN_BORDE, std_max=STD_BORDE, tope=TOPE_RECORTE):
+    """Quita las bandas casi uniformes del borde (colimacion, marcos) y un margen fijo en cada lado (marcas cerca del borde).
+    Determinista. Si el recorte dejara menos de la mitad de la placa, la devuelve igual."""
+    alto, ancho = img.shape
+    x = img.astype(np.float32)
+    fila_std, col_std = x.std(axis=1), x.std(axis=0)
+
+    def banda(perfil, maximo):
+        n = 0
+        while n < maximo and perfil[n] < std_max:
+            n += 1
+        return n
+
+    mf, mc = int(alto * tope), int(ancho * tope)
+    y0, y1 = banda(fila_std, mf), alto - banda(fila_std[::-1], mf)
+    x0, x1 = banda(col_std, mc), ancho - banda(col_std[::-1], mc)
+    y0, y1 = y0 + round(margen * alto), y1 - round(margen * alto)
+    x0, x1 = x0 + round(margen * ancho), x1 - round(margen * ancho)
+    if y1 - y0 < alto // 2 or x1 - x0 < ancho // 2:
+        return img
+    return img[y0:y1, x0:x1]
 
 
 def procesar_comun(img, version="ig1"):
-    """(1) lado mayor a `lado` px con INTER_AREA (si ya mide eso, no cambia); (2) re-estirar por percentiles;
-    (3) re-codificar a JPEG. Determinista. Devuelve uint8 2D."""
+    """(0, solo ig2a+) recortar bordes; (1) lado mayor a `lado` px con INTER_AREA (si ya mide eso, no cambia); (1b, solo ig2c+)
+    resolucion efectiva comun; (2) re-estirar por percentiles, o ecualizar el histograma (ig2b+); (2b, solo ig2d) recorte
+    cuadrado central; (3) re-codificar a JPEG. Determinista. Devuelve uint8 2D. Para `ig1` solo corren (1), (2) y (3)."""
     if version not in VERSIONES:
         raise ValueError(f"version de procesamiento desconocida: {version!r} (conocidas: {', '.join(VERSIONES)})")
     cfg = VERSIONES[version]
     img = np.asarray(img)
     if img.ndim != 2 or img.dtype != np.uint8:
         raise ValueError("se espera una imagen uint8 2D")
+    if cfg.get("recortar_bordes"):
+        img = recortar_bordes(img)
     alto, ancho = img.shape
     lado = max(alto, ancho)
     if lado != cfg["lado"]:
         escala = cfg["lado"] / lado
         nuevo = (max(1, round(ancho * escala)), max(1, round(alto * escala)))
         img = cv2.resize(img, nuevo, interpolation=cv2.INTER_AREA if escala < 1 else cv2.INTER_LINEAR)
-    bajo, alto_p = np.percentile(img, [cfg["p_bajo"], cfg["p_alto"]])
-    if alto_p > bajo:
-        img = np.clip((img.astype(np.float32) - bajo) / (alto_p - bajo) * 255.0, 0, 255).astype(np.uint8)
+    if cfg.get("lado_efectivo"):
+        alto, ancho = img.shape
+        e = cfg["lado_efectivo"] / max(alto, ancho)
+        chico = cv2.resize(img, (max(1, round(ancho * e)), max(1, round(alto * e))), interpolation=cv2.INTER_AREA)
+        img = cv2.resize(chico, (ancho, alto), interpolation=cv2.INTER_CUBIC)
+    if cfg.get("ecualizar"):
+        img = cv2.equalizeHist(img)
+    else:
+        bajo, alto_p = np.percentile(img, [cfg["p_bajo"], cfg["p_alto"]])
+        if alto_p > bajo:
+            img = np.clip((img.astype(np.float32) - bajo) / (alto_p - bajo) * 255.0, 0, 255).astype(np.uint8)
+    if cfg.get("cuadrar"):
+        alto, ancho = img.shape
+        lado_c = min(alto, ancho)
+        y0, x0 = (alto - lado_c) // 2, (ancho - lado_c) // 2
+        img = img[y0:y0 + lado_c, x0:x0 + lado_c]
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, cfg["calidad_jpeg"]])
     if not ok:
         raise ValueError("no se pudo recodificar la imagen")

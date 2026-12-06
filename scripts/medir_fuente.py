@@ -18,7 +18,7 @@ import numpy as np
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from src.fuente import condiciones_de_la_prueba, evaluar_condicion, veredicto  # noqa: E402
+from src.fuente import condiciones_de_la_prueba, diagnostico_de_fuga, evaluar_condicion, veredicto  # noqa: E402
 from src.imagen_comun import leer_jpg454  # noqa: E402
 
 PROTOCOLO = Path(__file__).resolve().parent.parent / "specs" / "010-modelo-unico-tres-salidas" / "contracts" / "protocolo.yaml"
@@ -95,9 +95,12 @@ def items_sinteticos(n=24):
     return [(f, f"{f}{i // 3}", im) for f, lista in imagenes_por_fuente(n_por_fuente=n, seed=0).items() for i, im in enumerate(lista)]
 
 
-def medir(items, extractor, protocolo, semilla=0):
+def medir(items, extractor, protocolo, semilla=0, versiones=("ig1",)):
+    """Una condicion `sin_igualar` y, por cada version, la condicion sola y `<version>+variaciones`."""
     rng_var = np.random.default_rng(semilla)
-    conds = condiciones_de_la_prueba("ig1", variacion=lambda im, rng: variacion_numpy(im, rng_var))
+    conds = {}
+    for version in versiones:
+        conds.update(condiciones_de_la_prueba(version, variacion=lambda im, rng: variacion_numpy(im, rng_var)))
     resultados = {c: evaluar_condicion(items, prep, extractor, pliegues=protocolo.get("pliegues", 5), semilla=semilla)
                   for c, prep in conds.items()}
     return resultados, veredicto(resultados, protocolo)
@@ -111,6 +114,11 @@ def main(argv=None):
     ap.add_argument("--salida", required=True)
     ap.add_argument("--n", type=int, default=400, help="Placas de cada dataset (por defecto 400 de la UNNE y 400 de VetXRay).")
     ap.add_argument("--semilla", type=int, default=0)
+    ap.add_argument("--versiones", default="ig1",
+                    help="Versiones del procesamiento comun a medir, separadas por coma (ig1; la escalera ig2a a ig2d de la tarea T034).")
+    ap.add_argument("--diagnostico", action="store_true",
+                    help="Ademas mide donde esta la fuga: solo geometria, solo periferia y solo centro (informativo; no decide).")
+    ap.add_argument("--diagnostico-version", default="ig1", help="Version con la que se prepara la placa para el diagnostico.")
     ap.add_argument("--prueba", action="store_true")
     ap.add_argument("--mlflow", choices=["si", "no"], default="si")
     ap.add_argument("--mlflow-dir", default="")
@@ -123,14 +131,23 @@ def main(argv=None):
             print("faltan --manifiestos, --unne-dir y --vetxray-jpg (o usar --prueba)", file=sys.stderr)
             return 1
         items, extractor = items_desde_manifiestos(a.manifiestos, a.unne_dir, a.vetxray_jpg, a.n, a.semilla), extractor_densenet()
-    resultados, veredictos = medir(items, extractor, protocolo, a.semilla)
+    versiones = tuple(v.strip() for v in a.versiones.split(",") if v.strip())
+    resultados, veredictos = medir(items, extractor, protocolo, a.semilla, versiones)
+    diagnostico = (diagnostico_de_fuga(items, extractor, a.diagnostico_version, protocolo.get("pliegues", 5), a.semilla)
+                   if a.diagnostico else None)
     salida = Path(a.salida)
     salida.mkdir(parents=True, exist_ok=True)
-    (salida / "prueba_fuente.json").write_text(json.dumps({"protocolo": protocolo, "resultados": resultados, "veredicto": veredictos},
-                                                        indent=1, sort_keys=True), encoding="utf-8")
+    contenido = {"protocolo": protocolo, "resultados": resultados, "veredicto": veredictos, "versiones": list(versiones)}
+    if diagnostico is not None:
+        contenido["diagnostico"] = {"version": a.diagnostico_version, **diagnostico}
+    (salida / "prueba_fuente.json").write_text(json.dumps(contenido, indent=1, sort_keys=True), encoding="utf-8")
     for c, r in resultados.items():
         print(f"{c:<18} embeddings {r['embeddings']['global']:.3f}   estadisticas {r['estadisticas']['global']:.3f}   n {r['n_por_fuente']}")
     print("veredicto:", veredictos, f"(umbral: <= {protocolo['ba_maxima']} y baja >= {protocolo['baja_minima']})")
+    if diagnostico is not None:
+        print(f"diagnostico de la fuga (version {a.diagnostico_version}; balanced accuracy de la sonda de embeddings, 0,5 = no se puede adivinar):")
+        for zona, r in diagnostico.items():
+            print(f"  solo {zona:<10}", {k: round(v, 3) for k, v in r["embeddings"].items()})
     if a.mlflow == "si":
         _registrar(resultados, a, items)
     return 0

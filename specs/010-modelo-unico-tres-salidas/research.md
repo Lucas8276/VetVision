@@ -51,6 +51,25 @@ Estado real de las dos fuentes (medido):
   que son lo que más fácil delata la fuente.
 - **Es un punto de partida, no una promesa**: la prueba de fuente (D7) decide si `ig1` alcanza. Si no, se
   prueba `ig2` y así; cada versión queda registrada. La iteración ocurre **antes** de entrenar (FR-021).
+- **Primera medición real (2026-12-06, Colab, cuaderno `00`)**: `ig1` y `ig1+variaciones` dieron `insuficiente`.
+  Sonda de embeddings (balanced accuracy global): `sin_igualar` 0,995 · `ig1` 0,981 · `ig1+variaciones` 0,963; la baja fue de
+  0,014 y 0,032 contra los 0,10 exigidos. UNNE contra Fuji también dio ≈ 0,99 aunque el equipo es de la misma familia: la
+  diferencia no es solo de aparato ni de intensidad.
+- **`ig2`, escalera acumulativa (tarea T034; un paso por versión, para saber cuál mueve la aguja)**: `ig2a` = `ig1` + recorte
+  de bordes (bandas de filas y columnas casi uniformes, desvío < 3, tope del 20 % por lado, más un margen fijo del 4 %);
+  `ig2b` = `ig2a` con ecualización de histograma en lugar del estiramiento por percentiles; `ig2c` = `ig2b` + resolución
+  efectiva común (lado mayor a 256 px y de vuelta a 454 con interpolación cúbica, que borra el ruido fino del equipo);
+  `ig2d` = `ig2c` + recorte cuadrado central (quita la huella del formato de la placa). `ig2c` y `ig2d` **cuestan detalle
+  fino**, que puede importar para los hallazgos de textura (patrón intersticial o alveolar): si alguna sola alcanzara el
+  umbral, hay que medir ese costo antes de adoptarla. `ig1` no cambia (su caché y su registro siguen válidos).
+- **Diagnóstico de la fuga (informativo, no decide)**: `scripts/medir_fuente.py --diagnostico` adivina la fuente usando solo
+  la proporción ancho/alto de la placa original, solo la banda del borde (15 % por lado) o solo el centro. Si la geometría o
+  la periferia ya adivinan casi todo, la fuga está en el formato, los bordes o las marcas y no en el tejido.
+- **Límite del instrumento**: una sonda lineal sobre los embeddings de un DenseNet detecta datasets casi siempre; que el
+  umbral de 0,70 sea alcanzable con algún procesamiento es una hipótesis, no un hecho. Si ninguna versión lo logra, el
+  criterio se revisa como **decisión documentada** (por ejemplo, pasar la sonda a dato informativo y exigir evidencia directa
+  de que el modelo no usa la fuente: tablas por fuente, mapas de activación y prueba con los bordes tapados), nunca moviendo
+  el número para aprobar.
 - **Evaluación de la Corrida 4**: se evalúa con el procesamiento con el que se entrenó (jpg 454 + CLAHE +
   512), porque es lo que ve en producción. Como dato informativo se mide también sobre `ig1`.
 - **Alternativas**: no igualar y solo reducir (lo que ya hace el cuaderno v2; la prueba de fuente lo medirá
