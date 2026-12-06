@@ -119,7 +119,7 @@ scripts/
 harness/
 ├── seguimiento.py           # CAMBIA: valida etiquetas opcionales y el experimento vetvision-modelos
 ├── promocion.py             # NUEVO: compuertas G1 a G10 sobre una corrida (solo informa; no promueve)
-notebooks/colab/
+notebooks/colab/unico/
 ├── colab_unico_00_preparar.ipynb         # NUEVO: caché, manifiestos, prueba de fuente
 ├── colab_unico_01_etapa0_mezclada.ipynb  # NUEVO: Corrida 4 re-medida + Etapa 0 mezclada, 3 semillas
 ├── colab_unico_02_linea_base.ipynb       # NUEVO: Etapas 1 y 2 separadas (alternativa c), 3 semillas

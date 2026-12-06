@@ -40,7 +40,7 @@ python scripts/instalar_hooks.py  # una vez por clon: activa .githooks (pre-comm
 python -m src.seguimiento listar --db mlflow/mlflow.db     # corridas registradas
 python -m src.seguimiento resumir --db mlflow/mlflow.db    # media y desvio de la AUC entre semillas, por medicion
 python scripts/importar_mediciones_mlflow.py <resultados.json|carpeta> --etapa 1 --db mlflow/mlflow.db --param epocas=12
-python scripts/sincronizar_cuadernos.py notebooks/colab/<cuaderno>.ipynb --rama <rama>   # (no toca los de las Corridas 7 a 9)
+python scripts/sincronizar_cuadernos.py notebooks/colab/<carpeta>/<cuaderno>.ipynb --rama <rama>   # (no toca los de las Corridas 7 a 9)
 # Modelo unico con tres salidas (spec 010, ver docs/MLFLOW.md): el cuaderno clona la rama, no copia scripts
 python scripts/preparar_manifiestos.py --unne-dir <anonimizada> --particion-vetxray <csv> --vetxray-jpg <jpgs> --salida <carpeta> --cache
 python scripts/medir_fuente.py --manifiestos <carpeta> ...          # prueba de fuente (3 condiciones)

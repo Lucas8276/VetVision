@@ -421,7 +421,7 @@ debía a que el backbone preentrenado en tórax humano quedaba demasiado congela
 las Corridas 4 a 6 (sin augmentación, partición por paciente, semilla 42), así que la única variable
 que cambia es la profundidad del fine-tuning. Se corrió en Google Colab (GPU T4) con el dataset
 anonimizado (`scripts/anonimizar_dataset_para_cloud.py`), igual que la Corrida 6
-(`notebooks/colab/colab_corrida7_finetune_completo.ipynb`).
+(`notebooks/colab/etapa0/colab_corrida7_finetune_completo.ipynb`).
 
 **Config**:
 ```bash

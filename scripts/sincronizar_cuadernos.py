@@ -8,7 +8,7 @@ Los cuadernos de las Corridas 7, 8, 8b y 9 estan PROTEGIDOS: conservan el script
 reproducirlas, y este comando se niega a tocarlos.
 
 Uso:
-    python scripts/sincronizar_cuadernos.py notebooks/colab/colab_vetxray_etapa1.ipynb [...] [--rama 009-vetxray-prueba]
+    python scripts/sincronizar_cuadernos.py notebooks/colab/vetxray/colab_vetxray_etapa1.ipynb [...] [--rama 009-vetxray-prueba]
 """
 import argparse
 import json

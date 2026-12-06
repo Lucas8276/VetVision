@@ -68,7 +68,7 @@ python scripts/importar_mediciones_mlflow.py <resultados.json|carpeta> --etapa 1
 ## Mantener los cuadernos al día
 
 Los cuadernos escriben los scripts con celdas `%%writefile` (copia pegada). Tras cambiar un script:
-`python scripts/sincronizar_cuadernos.py notebooks/colab/<cuaderno>.ipynb --rama <rama>` reemplaza la copia y la rama del
+`python scripts/sincronizar_cuadernos.py notebooks/colab/<carpeta>/<cuaderno>.ipynb --rama <rama>` reemplaza la copia y la rama del
 `git clone`. **Los cuadernos de las Corridas 7, 8, 8b y 9 están protegidos**: conservan el script con el que se corrieron
 (reproducibilidad) y el comando se niega a tocarlos; por eso esas corridas no están en MLflow salvo que se importen.
 
@@ -94,7 +94,7 @@ Estado al 2026-12-06: **código y cuadernos listos y probados con datos sintéti
 - **Comparar**: `python -m src.decision linea-base --db RUTA` (3 semillas y una sola huella por etapa) y
   `python -m src.decision tabla --db RUTA --salida specs/010-modelo-unico-tres-salidas/decision.md` (tabla con las
   corridas citadas; la regla v1 y el piso de 0,005 vienen de `contracts/protocolo.yaml`, estado `propuesto`).
-- **Cuadernos** (`notebooks/colab/colab_unico_00..03`): clonan la rama y llaman a los scripts del repositorio, no los copian
+- **Cuadernos** (`notebooks/colab/unico/colab_unico_00..03`): clonan la rama y llaman a los scripts del repositorio, no los copian
   con `%%writefile`; **la rama debe estar subida a origin** para que Colab la encuentre.
 - **Qué no se midió**: nada de lo anterior corrió en Colab real. Falta la corrida de humo del seguimiento, la prueba de fuente,
   la línea base y las alternativas (tareas T006, T033 a T035, T047, T054 y T062 de la spec).
