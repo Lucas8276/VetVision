@@ -133,6 +133,10 @@ Estado real de las dos fuentes (medido):
   los pares UNNE-Fuji y UNNE-Carestream por separado.
 - **Criterio que frena** (propuesto, a confirmar con la primera medición y congelado antes de entrenar):
   Sonda E con balanced accuracy ≤ 0,70 y baja de al menos 0,10 respecto de «sin igualar».
+- **Decisión del 2026-12-06 (T035)**: con la primera medición real (ig1 0,981; mejor ig2 0,925) el criterio no se alcanza
+  y el procesamiento no lo puede lograr (la fuga está repartida por toda la imagen, ver D3). La prueba pasa a ser
+  **informativa**, el protocolo se congela y se entrena con `ig1`. Cada corrida lleva la etiqueta `regla_decision`
+  con el hash del protocolo. Stiven informó que Lucas vio los resultados; no hay acta en el repositorio.
 - **Límite**: una sonda lineal chica no prueba que el modelo no use la fuente; solo detecta el atajo fácil.
   Por eso existen además las tablas separadas (FR-022) y la confianza por fuente (FR-032).
 

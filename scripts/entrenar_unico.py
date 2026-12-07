@@ -24,6 +24,7 @@ sys.path.insert(0, os.getcwd())
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from src.evaluacion_unico import (leer_etiquetas_externas, seleccionar_epoca, tabla_t1, tabla_t2, tabla_t3, tabla_t4,  # noqa: E402
                                   tabla_t5)
+from src.decision import etiqueta_regla_decision  # noqa: E402
 from src.imagen_comun import ruta_cache  # noqa: E402
 from src.manifiesto import COLUMNAS_HALLAZGO, HALLAZGOS, leer_manifiesto, mascaras  # noqa: E402
 from src.multitarea import (CABEZAS_VALIDAS, NOMBRES_CABEZA, ModeloMultitarea, base_mini, cabezas_activas,  # noqa: E402
@@ -432,6 +433,7 @@ def entrenar(args):
     if args.mlflow == "si" and SeguimientoUnico:
         seg = SeguimientoUnico(etapas)
         unico = hash_modelo_unico(args.cabezas, args.alternativa, args.receta, args.ponderacion, args.semilla, huella_ckpt)
+        regla = etiqueta_regla_decision()
         etiquetas = {}
         for etapa in etapas:
             etiquetas[etapa] = {"script": "entrenar_unico.py", "datos": datos_del_registro(activas, args.n_vx),
@@ -439,6 +441,7 @@ def entrenar(args):
                                 "variante_imagen": args.variante_imagen, "procesamiento": args.procesamiento, "receta": args.receta,
                                 "ponderacion": params["ponderacion"], "especie": "perro",
                                 "huella_ajuste": h["huella_ajuste"], "huella_validacion": huella_etapa[etapa], "modelo_unico": unico,
+                                **({"regla_decision": regla} if regla else {}),
                                 **({"humo": "si"} if args.prueba else {})}
         seg.iniciar(args.mlflow_dir or (carpeta_por_defecto() if carpeta_por_defecto else str(out_dir / "mlflow")),
                     args.nombre_corrida or f"unico_{args.alternativa}_{args.cabezas}_{args.receta}", args.reanudar, etiquetas, params)

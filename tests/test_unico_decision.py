@@ -123,3 +123,31 @@ def test_de_punta_a_punta_con_el_registro_real(tmp_path, capsys):
     assert "a_parcial_igual" in texto and "no_adoptar" in texto and "falta la linea base suficiente" in texto
     assert chr(13) not in texto
     assert codigo == 0
+
+
+# ---------- protocolo congelado (tarea T035) ----------
+def test_el_protocolo_esta_congelado_y_la_prueba_de_fuente_es_informativa():
+    assert PROT["estado"] == "congelado" and PROT["congelado_el"] == "2026-12-06"
+    assert PROT["prueba_fuente"]["uso"] == "informativo" and PROT["procesamiento"] == "ig1"
+    assert PROT["regla_decision"]["version"] == "v1" and PROT["regla_decision"]["piso_desvio"] == 0.005
+
+
+def test_la_etiqueta_de_la_regla_lleva_el_hash_y_no_cambia_con_los_fines_de_linea(tmp_path):
+    from src.decision import PROTOCOLO, etiqueta_regla_decision
+
+    et = etiqueta_regla_decision()
+    assert et.startswith("v1:") and len(et) == 15
+    crlf = tmp_path / "p.yaml"
+    crlf.write_bytes(PROTOCOLO.read_bytes().replace(bytes([13, 10]), bytes([10])).replace(bytes([10]), bytes([13, 10])))
+    assert etiqueta_regla_decision(crlf) == et
+    cambiado = tmp_path / "q.yaml"
+    cambiado.write_bytes(PROTOCOLO.read_bytes().replace(b"piso_desvio: 0.005", b"piso_desvio: 0.010"))
+    assert etiqueta_regla_decision(cambiado) != et
+
+
+def test_un_protocolo_sin_congelar_no_etiqueta(tmp_path):
+    from src.decision import PROTOCOLO, etiqueta_regla_decision
+
+    abierto = tmp_path / "a.yaml"
+    abierto.write_bytes(PROTOCOLO.read_bytes().replace(b"estado: congelado", b"estado: propuesto"))
+    assert etiqueta_regla_decision(abierto) is None

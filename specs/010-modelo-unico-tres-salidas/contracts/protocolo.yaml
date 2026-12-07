@@ -1,19 +1,42 @@
-# Protocolo de la spec 010: umbrales y regla de decision. Se FIJA antes de entrenar el primer candidato (hito H2, tarea T035):
-# despues de eso no se cambia sin acuerdo explicito de Stiven y Lucas. Lo leen src/fuente.py, src/decision.py y
-# harness/promocion.py. Los numeros marcados `propuesto` son propuestas del autor de la spec, a confirmar con la primera medicion.
+# Protocolo de la spec 010: umbrales y regla de decision. CONGELADO el 2026-12-06 (tarea T035), antes de entrenar el primer
+# candidato: no se cambia sin acuerdo explicito de Stiven y Lucas. Lo leen src/fuente.py, src/decision.py y harness/promocion.py.
+# Cada corrida lleva la etiqueta `regla_decision` = `v1:<12 hex del sha256 de este archivo, sin los CR de fin de linea>`
+# (src/decision.py::etiqueta_regla_decision): si este archivo cambia, la etiqueta cambia y queda a la vista.
 version: 1
-estado: propuesto            # pasa a `congelado` en T035, con el hash del archivo como etiqueta regla_decision
+estado: congelado
+congelado_el: "2026-12-06"
+acuerdo: "Stiven informa que Lucas vio los resultados de la prueba de fuente el 2026-12-06 y que se sigue con el entrenamiento (acuerdo verbal; no hay acta en el repositorio)."
+excepcion: "regla_decision.piso_desvio se revisa UNA sola vez, con los desvios reales de la linea base de 3 semillas (tarea T055) y antes de leer ninguna alternativa; ningun otro valor cambia."
+procesamiento: ig1           # decision del 2026-12-06: se entrena con ig1 (ninguna version ig2 mejoro de forma relevante; ver research.md D3)
 
 prueba_fuente:               # research D7
+  uso: informativo           # desde el 2026-12-06 NO es una puerta: ninguna version pasa y se sigue con controles directos (controles_de_fuente)
   sonda_decisiva: embeddings
   condicion_decisiva: ig1+variaciones
-  ba_maxima: 0.70            # propuesto: balanced accuracy maxima de la sonda sobre embeddings
-  baja_minima: 0.10          # propuesto: baja minima respecto de la condicion sin_igualar
+  ba_maxima: 0.70            # referencia: balanced accuracy maxima de la sonda sobre embeddings (no se alcanzo)
+  baja_minima: 0.10          # referencia: baja minima respecto de la condicion sin_igualar (no se alcanzo)
   pliegues: 5
+  primera_medicion:          # 2026-12-06, Colab: 400 placas de tórax de perro de la UNNE y 400 de VetXRay (217 Carestream8 y 183 Fuji)
+    sin_igualar: 0.995
+    ig1: 0.981
+    ig1+variaciones: 0.963
+    mejor_ig2: {version: ig2d+variaciones, embeddings: 0.925}
+    diagnostico_ig1: {geometria: 0.438, periferia: 0.953, centro: 0.970}
+
+mezcla_etapa0:               # FR-020; lo que dio la cuota con los datos reales (Fuji no alcanzo las 1.250 propuestas)
+  placas_vetxray: 2500
+  fuji: 1143
+  carestream8: 1357
+
+controles_de_fuente:         # lo que reemplaza a la prueba de fuente como puerta (estado a 2026-12-06)
+  tablas_por_fuente: implementado        # FR-022
+  confianza_por_fuente_contra_corrida4: implementado   # FR-032, informativo
+  mapas_de_activacion: pendiente         # sin especificar ni implementar
+  evaluacion_con_zonas_tapadas: pendiente   # periferia o centro tapados sobre el modelo entrenado
 
 regla_decision:              # research D13
   version: v1
-  piso_desvio: 0.005         # propuesto; a confirmar con los desvios reales de la linea base
+  piso_desvio: 0.005         # propuesto; unica excepcion al congelado (ver `excepcion`)
   no_peor: "media >= linea_base - max(1 desvio, piso)"
   mejor: "media > linea_base + max(1 desvio, piso)"
 

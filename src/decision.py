@@ -30,6 +30,19 @@ def cargar_protocolo(ruta=None):
     return yaml.safe_load(Path(ruta or PROTOCOLO).read_text(encoding="utf-8"))
 
 
+def etiqueta_regla_decision(ruta=None):
+    """`v1:<12 hex>` con el hash del protocolo si esta CONGELADO; `None` si no (no se etiqueta con un archivo que aun puede cambiar).
+    El hash no cuenta los CR de fin de linea: el mismo archivo da la misma etiqueta en Windows y en Colab."""
+    import hashlib
+
+    ruta = Path(ruta or PROTOCOLO)
+    crudo = ruta.read_bytes().replace(bytes([13, 10]), bytes([10]))
+    p = cargar_protocolo(ruta)
+    if p.get("estado") != "congelado":
+        return None
+    return f"{p['regla_decision']['version']}:{hashlib.sha256(crudo).hexdigest()[:12]}"
+
+
 def umbral(desvio, protocolo=None):
     """max(1 desvio; piso) de la regla v1. Sin desvio (una sola semilla) solo vale el piso."""
     piso = float((protocolo or cargar_protocolo())["regla_decision"]["piso_desvio"])
