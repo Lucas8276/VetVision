@@ -41,15 +41,24 @@ def cargar_modelo_c4(ruta):
     return m.eval()
 
 
+def dispositivo():
+    """GPU si hay (en CPU de Colab la re-medicion tarda mas de una hora); la medicion es la misma en ambos."""
+    import torch
+
+    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+
 def p_torax(modelo, imagenes, lote=32):
     """Probabilidad de TORAX para imagenes uint8 (N, 512, 512), con la normalizacion de xrv.utils.normalize."""
     import torch
 
+    disp = dispositivo()
+    modelo = modelo.to(disp)
     salida = []
     with torch.no_grad():
         for i in range(0, len(imagenes), lote):
             x = torch.from_numpy(np.ascontiguousarray(imagenes[i:i + lote])).float().div(255.0).mul(2).sub(1).mul(1024).unsqueeze(1)
-            salida.append(torch.softmax(modelo(x), dim=1)[:, IDX_TORAX].numpy())
+            salida.append(torch.softmax(modelo(x.to(disp)), dim=1)[:, IDX_TORAX].cpu().numpy())
     return np.concatenate(salida) if salida else np.zeros(0)
 
 
@@ -82,7 +91,9 @@ def medir(M, X_ig1, predecir, imagenes_de_propias=None):
     idx = np.flatnonzero((M["rol"] == "validacion").to_numpy())
     out = {"n_validacion": int(len(idx))}
     if imagenes_de_propias is not None:
+        print(f"procesamiento propio: leyendo y midiendo {len(idx)} placas de validacion...", flush=True)
         out["propio"] = evaluar(M, idx, predecir(imagenes_de_propias(idx)))
+    print(f"ig1: midiendo {len(idx)} placas de validacion...", flush=True)
     out["ig1"] = evaluar(M, idx, predecir(np.asarray(X_ig1[idx])))
     return out
 

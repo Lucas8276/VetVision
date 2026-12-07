@@ -18,7 +18,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 sys.path.insert(0, str(RAIZ / "scripts"))
 
-from evaluar_corrida4 import MODELO_C4, _limpio, cargar_modelo_c4, imagenes_propias, p_torax  # noqa: E402
+from evaluar_corrida4 import MODELO_C4, _limpio, cargar_modelo_c4, dispositivo, imagenes_propias, p_torax  # noqa: E402
 from src.confianza import comparar  # noqa: E402
 from src.imagen_comun import ruta_cache  # noqa: E402
 from src.manifiesto import leer_manifiesto  # noqa: E402
@@ -37,12 +37,13 @@ def p_unico(modelo_pt, X, idx, base=None, n_features=None, lote=32):
         raise ValueError("el modelo no tiene la cabeza de region")
     m = ModeloMultitarea(cabezas, base=base, n_features=n_features)
     m.load_state_dict(estado)
-    m.eval()
+    disp = dispositivo()
+    m.eval().to(disp)
     salida = []
     with torch.no_grad():
         for i in range(0, len(idx), lote):
             x = torch.from_numpy(np.ascontiguousarray(X[idx[i:i + lote]])).float().div(255.0).mul(2).sub(1).mul(1024).unsqueeze(1)
-            salida.append(torch.softmax(m(x)["region"], dim=1)[:, 1].numpy())
+            salida.append(torch.softmax(m(x.to(disp))["region"], dim=1)[:, 1].cpu().numpy())
     return np.concatenate(salida)
 
 
