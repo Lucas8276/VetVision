@@ -63,6 +63,10 @@ def test_t4_seis_hallazgos_y_macro():
     t4 = tabla_t4(sub, np.clip(Y * 0.5 + rng.random((n, 6)) * 0.5, 0, 1))
     assert set(t4["por_hallazgo"]) == set(HALLAZGOS) and 0.5 < t4["auc_macro"] <= 1
     assert all("auc_ic95_inf" in v for v in t4["por_hallazgo"].values())
+    # protocolo v2: `mass` se calcula pero no se informa ni entra en el macro
+    informados = [h for h, v in t4["por_hallazgo"].items() if v["informado"]]
+    assert "mass" not in informados and len(informados) == 5 and t4["hallazgos_excluidos"] == ["mass"]
+    assert t4["auc_macro"] == pytest.approx(np.mean([t4["por_hallazgo"][h]["auc"] for h in informados]))
 
 
 def test_un_hallazgo_con_una_sola_clase_no_tiene_auc_ni_rompe_el_macro():

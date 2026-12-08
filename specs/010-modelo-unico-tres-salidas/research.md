@@ -283,3 +283,38 @@ persona y se registra.
   fuera del repo. Hasta que los traigas, la tarea queda pendiente (no se inventan datos).
 - Las nuevas ramas de Colab: los cuadernos clonan la rama `010-modelo-unico-tres-salidas`, que debe estar en el
   remoto (otra aprobación de push).
+
+## D18. Enmienda del 2026-12-08: la Etapa 2 queda con 5 hallazgos, sin masa (FR-024, protocolo v2)
+
+**Decisión**: masa (`mass`) deja de informarse y de contar en el AUC macro de la Etapa 2. Quedan cardiomegalia, patrón alveolar, patrón
+bronquial, derrame pleural y patrón intersticial. La decidió Stiven el 2026-12-08; falta el acuerdo de Lucas.
+
+**Cuándo se tomó**: después de ver los resultados de los cuadernos 02 y 03, no antes. Es un cambio al protocolo congelado y se declara
+como tal: el protocolo pasa a la versión 2 y la etiqueta `regla_decision` de las corridas nuevas empieza con `v2:`. Las corridas ya
+registradas conservan `v1:de22d8574553`.
+
+**Motivo**: el AUC de masa quedó entre 0,64 y 0,67 en todas las configuraciones (línea base incluida), el más bajo de los seis y con
+el intervalo más ancho. No sirve para informarlo a quien usa el sistema.
+
+**Cómo se aplica (sin reentrenar)**: `src/manifiesto.py` separa `HALLAZGOS` (las 6 salidas del modelo y columnas del manifiesto, sin
+cambios) de `HALLAZGOS_INFORMADOS` (5). `src/decision.py` decide la Etapa 2 con la media de las métricas `auc/<hallazgo>` de los 5
+informados, que ya estaban registradas por corrida; la métrica `auc` de esas corridas es el macro de 6 y ya no se usa para decidir.
+`src/evaluacion_unico.py::tabla_t4` calcula el macro con los 5 y deja el AUC de masa a la vista, marcado como no informado.
+
+**Límite conocido**: en las corridas ya hechas la mejor época se eligió con el macro de 6 hallazgos. No se rehace.
+
+**Efecto medido** (AUC macro de la Etapa 2, media ± desvío entre 3 semillas, validación de VetXRay; recalculado el 2026-12-08 desde el
+`mlflow.db`):
+
+| Configuración | Con 6 hallazgos | Con 5 (sin masa) | Frente a la línea base (5) |
+|---|---|---|---|
+| Línea base (modelo separado) | 0,7544 ± 0,0048 | 0,7713 ± 0,0045 | — |
+| A, tres salidas, parcial, igual | 0,7548 ± 0,0030 | 0,7725 ± 0,0049 | no peor |
+| A, tres salidas, completa, igual | 0,7396 ± 0,0120 | 0,7586 ± 0,0113 | peor |
+| A, tres salidas, completa, equilibrada | 0,7450 ± 0,0110 | 0,7646 ± 0,0101 | peor |
+| B, dos salidas, parcial, igual | 0,7565 ± 0,0021 | 0,7747 ± 0,0015 | no peor |
+
+Todas suben cerca de 1,7 puntos porque se saca el hallazgo más flojo; la clasificación de cada alternativa frente a la línea base es la
+misma que con 6.
+
+**Alternativa descartada**: reentrenar con 5 salidas (6 a 8 horas de Colab) para un cambio que no altera la decisión.

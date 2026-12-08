@@ -13,6 +13,10 @@ import pandas as pd
 # FR-024: los seis hallazgos de la Etapa 2.
 HALLAZGOS = ("cardiomegaly", "alveolar_pattern", "bronchial_pattern", "pleural_effusion", "mass", "interstitial_pattern")
 COLUMNAS_HALLAZGO = tuple(f"y_hallazgo_{h}" for h in HALLAZGOS)
+# Enmienda del 2026-12-08 (protocolo v2): `mass` deja de informarse y de contar en el AUC macro de la Etapa 2. La salida del
+# modelo y las columnas del manifiesto siguen siendo las 6 de HALLAZGOS (no se reentrena); solo cambia lo que se informa.
+HALLAZGOS_EXCLUIDOS = ("mass",)
+HALLAZGOS_INFORMADOS = tuple(h for h in HALLAZGOS if h not in HALLAZGOS_EXCLUIDOS)
 DATASETS = ("unne", "vetxray")
 FUENTES = ("unne", "vx_fuji", "vx_carestream8")
 FUENTES_EXCLUIDAS = ("vx_carestream12",)         # se cuentan y se excluyen (9 placas de perro)

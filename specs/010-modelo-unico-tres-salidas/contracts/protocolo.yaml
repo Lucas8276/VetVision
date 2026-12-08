@@ -1,8 +1,8 @@
 # Protocolo de la spec 010: umbrales y regla de decision. CONGELADO el 2026-12-06 (tarea T035), antes de entrenar el primer
-# candidato: no se cambia sin acuerdo explicito de Stiven y Lucas. Lo leen src/fuente.py, src/decision.py y harness/promocion.py.
-# Cada corrida lleva la etiqueta `regla_decision` = `v1:<12 hex del sha256 de este archivo, sin los CR de fin de linea>`
+# candidato: no se cambia sin acuerdo explicito de Stiven y Lucas. ENMENDADO el 2026-12-08 (version 2, ver `enmiendas`). Lo leen src/fuente.py, src/decision.py y harness/promocion.py.
+# Cada corrida lleva la etiqueta `regla_decision` = `<version>:<12 hex del sha256 de este archivo, sin los CR de fin de linea>`
 # (src/decision.py::etiqueta_regla_decision): si este archivo cambia, la etiqueta cambia y queda a la vista.
-version: 1
+version: 2
 estado: congelado
 congelado_el: "2026-12-06"
 acuerdo: "Stiven informa que Lucas vio los resultados de la prueba de fuente el 2026-12-06 y que se sigue con el entrenamiento (acuerdo verbal; no hay acta en el repositorio)."
@@ -34,8 +34,22 @@ controles_de_fuente:         # lo que reemplaza a la prueba de fuente como puert
   mapas_de_activacion: pendiente         # sin especificar ni implementar
   evaluacion_con_zonas_tapadas: pendiente   # periferia o centro tapados sobre el modelo entrenado
 
+etapa2:                      # enmienda del 2026-12-08 (research D18)
+  hallazgos_informados: [cardiomegaly, alveolar_pattern, bronchial_pattern, pleural_effusion, interstitial_pattern]
+  hallazgos_excluidos: [mass]
+  metrica_de_decision: "media de auc/<hallazgo> sobre hallazgos_informados"
+
+enmiendas:
+  - version: 2
+    fecha: "2026-12-08"
+    decidio: "Stiven (falta el acuerdo de Lucas)"
+    cambio: "mass deja de informarse y de contar en el AUC macro de la Etapa 2; quedan 5 hallazgos."
+    momento: "DESPUES de ver los resultados de los cuadernos 02 y 03 (AUC de mass entre 0,64 y 0,67 en todas las configuraciones)."
+    alcance: "No se reentrena: los modelos conservan la salida de mass, que no se muestra. Las corridas ya registradas llevan la etiqueta v1:de22d8574553; el macro de 5 se recalcula desde sus metricas auc/<hallazgo>. La mejor epoca de esas corridas se eligio con el macro de 6."
+    efecto_medido: "La clasificacion de las alternativas frente a la linea base no cambia (ver research.md D18)."
+
 regla_decision:              # research D13
-  version: v1
+  version: v2
   piso_desvio: 0.005         # propuesto; unica excepcion al congelado (ver `excepcion`)
   no_peor: "media >= linea_base - max(1 desvio, piso)"
   mejor: "media > linea_base + max(1 desvio, piso)"

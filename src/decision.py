@@ -12,11 +12,15 @@ import statistics
 import sys
 from pathlib import Path
 
+from src.manifiesto import HALLAZGOS_INFORMADOS
 from src.seguimiento import EXPERIMENTOS, _leer_corridas
 
 RAIZ = Path(__file__).resolve().parent.parent
 PROTOCOLO = RAIZ / "specs" / "010-modelo-unico-tres-salidas" / "contracts" / "protocolo.yaml"
-METRICA_POR_ETAPA = {0: "val_balanced_acc", 1: "auc", 2: "auc"}      # Etapa 2: AUC macro de los seis hallazgos
+# Etapa 2 (protocolo v2, 2026-12-08): AUC macro de los 5 hallazgos informados, calculado desde las metricas `auc/<hallazgo>` de cada
+# corrida. La metrica `auc` que registro el entrenamiento es el macro de los 6 (con `mass`) y ya no se usa para decidir.
+AUC_MACRO_INFORMADOS = "auc_macro_informados"
+METRICA_POR_ETAPA = {0: "val_balanced_acc", 1: "auc", 2: AUC_MACRO_INFORMADOS}
 SEMILLAS_MINIMAS = 3
 
 
@@ -31,7 +35,7 @@ def cargar_protocolo(ruta=None):
 
 
 def etiqueta_regla_decision(ruta=None):
-    """`v1:<12 hex>` con el hash del protocolo si esta CONGELADO; `None` si no (no se etiqueta con un archivo que aun puede cambiar).
+    """`<version>:<12 hex>` (hoy `v2:...`) con el hash del protocolo si esta CONGELADO; `None` si no (no se etiqueta con un archivo que aun puede cambiar).
     El hash no cuenta los CR de fin de linea: el mismo archivo da la misma etiqueta en Windows y en Colab."""
     import hashlib
 
@@ -44,7 +48,7 @@ def etiqueta_regla_decision(ruta=None):
 
 
 def umbral(desvio, protocolo=None):
-    """max(1 desvio; piso) de la regla v1. Sin desvio (una sola semilla) solo vale el piso."""
+    """max(1 desvio; piso) de la regla de decision. Sin desvio (una sola semilla) solo vale el piso."""
     piso = float((protocolo or cargar_protocolo())["regla_decision"]["piso_desvio"])
     return max(desvio or 0.0, piso)
 
@@ -61,13 +65,24 @@ def clasificar(media, base, protocolo=None):
     return "peor"
 
 
+def valor_metrica(corrida, metrica):
+    """Valor de `metrica` en una corrida, o None si no lo tiene. El AUC macro informado exige el AUC de CADA hallazgo informado."""
+    m = corrida.data.metrics
+    if metrica != AUC_MACRO_INFORMADOS:
+        return m.get(metrica)
+    aucs = [m.get(f"auc/{h}") for h in HALLAZGOS_INFORMADOS]
+    if any(a is None or a != a for a in aucs):
+        return None
+    return statistics.fmean(aucs)
+
+
 def estadisticas(grupo, metrica):
     """Media, desvio, semillas, huella y avisos de un grupo de corridas de una misma configuracion (semillas distintas)."""
-    ok = sorted((r for r in grupo if r.data.tags.get("estado_medicion") == "terminada" and metrica in r.data.metrics),
+    ok = sorted((r for r in grupo if r.data.tags.get("estado_medicion") == "terminada" and valor_metrica(r, metrica) is not None),
                 key=lambda r: r.data.params.get("semilla", ""))
     fallidas = [r for r in grupo if r.data.tags.get("estado_medicion") == "fallida"]
     huellas = sorted({r.data.tags.get("huella_particion", "desconocida") for r in ok})
-    valores = [r.data.metrics[metrica] for r in ok]
+    valores = [valor_metrica(r, metrica) for r in ok]
     avisos = []
     if fallidas:
         avisos.append(f"{len(fallidas)} semilla(s) fallida(s) (no se promedian): {','.join(r.data.params.get('semilla', '?') for r in fallidas)}")

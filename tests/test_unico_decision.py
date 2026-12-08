@@ -129,14 +129,14 @@ def test_de_punta_a_punta_con_el_registro_real(tmp_path, capsys):
 def test_el_protocolo_esta_congelado_y_la_prueba_de_fuente_es_informativa():
     assert PROT["estado"] == "congelado" and PROT["congelado_el"] == "2026-12-06"
     assert PROT["prueba_fuente"]["uso"] == "informativo" and PROT["procesamiento"] == "ig1"
-    assert PROT["regla_decision"]["version"] == "v1" and PROT["regla_decision"]["piso_desvio"] == 0.005
+    assert PROT["version"] == 2 and PROT["regla_decision"]["version"] == "v2" and PROT["regla_decision"]["piso_desvio"] == 0.005
 
 
 def test_la_etiqueta_de_la_regla_lleva_el_hash_y_no_cambia_con_los_fines_de_linea(tmp_path):
     from src.decision import PROTOCOLO, etiqueta_regla_decision
 
     et = etiqueta_regla_decision()
-    assert et.startswith("v1:") and len(et) == 15
+    assert et.startswith("v2:") and len(et) == 15
     crlf = tmp_path / "p.yaml"
     crlf.write_bytes(PROTOCOLO.read_bytes().replace(bytes([13, 10]), bytes([10])).replace(bytes([10]), bytes([13, 10])))
     assert etiqueta_regla_decision(crlf) == et
@@ -151,3 +151,26 @@ def test_un_protocolo_sin_congelar_no_etiqueta(tmp_path):
     abierto = tmp_path / "a.yaml"
     abierto.write_bytes(PROTOCOLO.read_bytes().replace(b"estado: congelado", b"estado: propuesto"))
     assert etiqueta_regla_decision(abierto) is None
+
+
+# ---------- enmienda v2 (2026-12-08): la Etapa 2 se decide con 5 hallazgos, sin `mass` ----------
+def _corrida(metricas, semilla="42"):
+    from types import SimpleNamespace as NS
+
+    return NS(data=NS(metrics=metricas, params={"semilla": semilla}, tags={"estado_medicion": "terminada", "huella_particion": "h"}),
+              info=NS(run_id="r" + semilla))
+
+
+def test_la_etapa_2_promedia_los_cinco_hallazgos_informados_y_no_usa_mass():
+    from src.decision import AUC_MACRO_INFORMADOS, METRICA_POR_ETAPA, estadisticas, valor_metrica
+    from src.manifiesto import HALLAZGOS, HALLAZGOS_INFORMADOS
+
+    assert METRICA_POR_ETAPA[2] == AUC_MACRO_INFORMADOS and "mass" not in HALLAZGOS_INFORMADOS and len(HALLAZGOS_INFORMADOS) == 5
+    assert list(PROT["etapa2"]["hallazgos_informados"]) == list(HALLAZGOS_INFORMADOS) and PROT["etapa2"]["hallazgos_excluidos"] == ["mass"]
+    m = {f"auc/{h}": 0.80 for h in HALLAZGOS}
+    m["auc/mass"], m["auc"] = 0.50, 0.75                      # `auc` es el macro viejo de 6: no se usa
+    assert valor_metrica(_corrida(m), AUC_MACRO_INFORMADOS) == pytest.approx(0.80)
+    sin = {k: v for k, v in m.items() if k != "auc/pleural_effusion"}
+    assert valor_metrica(_corrida(sin), AUC_MACRO_INFORMADOS) is None     # falta un hallazgo informado: la corrida no cuenta
+    est = estadisticas([_corrida(m, s) for s in ("42", "43", "44")], AUC_MACRO_INFORMADOS)
+    assert est["n_terminadas"] == 3 and est["media"] == pytest.approx(0.80) and est["suficiente"]

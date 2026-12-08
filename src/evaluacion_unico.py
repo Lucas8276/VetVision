@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import balanced_accuracy_score, roc_auc_score
 
-from src.manifiesto import COLUMNAS_HALLAZGO, HALLAZGOS
+from src.manifiesto import COLUMNAS_HALLAZGO, HALLAZGOS, HALLAZGOS_EXCLUIDOS, HALLAZGOS_INFORMADOS
 
 NAN = float("nan")
 
@@ -107,9 +107,11 @@ def tabla_t4(sub, P):
     por = {}
     for j, h in enumerate(HALLAZGOS):
         a, i, s = ic95_auc(Y[:, j], P[:, j], sub["grupo"].to_numpy())
-        por[h] = {"auc": a, "auc_ic95_inf": i, "auc_ic95_sup": s, "positivos": int(Y[:, j].sum())}
-    validos = [v["auc"] for v in por.values() if v["auc"] == v["auc"]]
-    return {"n": int(len(Y)), "por_hallazgo": por, "auc_macro": float(np.mean(validos)) if validos else NAN}
+        por[h] = {"auc": a, "auc_ic95_inf": i, "auc_ic95_sup": s, "positivos": int(Y[:, j].sum()), "informado": h in HALLAZGOS_INFORMADOS}
+    # Protocolo v2: el macro cuenta solo los hallazgos informados (sin `mass`); el AUC de los excluidos queda a la vista, marcado.
+    validos = [por[h]["auc"] for h in HALLAZGOS_INFORMADOS if por[h]["auc"] == por[h]["auc"]]
+    return {"n": int(len(Y)), "por_hallazgo": por, "auc_macro": float(np.mean(validos)) if validos else NAN,
+            "hallazgos_excluidos": list(HALLAZGOS_EXCLUIDOS)}
 
 
 def leer_etiquetas_externas(ruta):

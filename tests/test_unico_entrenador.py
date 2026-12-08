@@ -45,7 +45,7 @@ def test_con_mlflow_no_y_si_el_archivo_de_resultados_es_identico(tmp_path):
         runs = mlflow.search_runs(experiment_names=[etapa], output_format="list")
         assert len(runs) == 1 and runs[0].data.tags["estado_medicion"] == "terminada" and runs[0].data.tags["humo"] == "si"
         assert runs[0].data.tags["cabezas"] == "0+1+2" and len(runs[0].data.tags["modelo_unico"]) == 12
-        assert runs[0].data.tags["regla_decision"].startswith("v1:") and len(runs[0].data.tags["regla_decision"]) == 15
+        assert runs[0].data.tags["regla_decision"].startswith("v2:") and len(runs[0].data.tags["regla_decision"]) == 15
 
 
 def test_reanudar_no_crea_corridas_nuevas(tmp_path):
