@@ -217,7 +217,7 @@ def test_hallazgo_manual_valida_el_tipo(cliente):
                          json={"tipo": "efusion_pleural", "comentario": "leve"})
     assert bueno.status_code == 201
     hallazgo = bueno.json()["hallazgos"][0]
-    assert hallazgo["tipo_etiqueta"] == "Efusión pleural"
+    assert hallazgo["tipo_etiqueta"] == "Derrame pleural"
     assert hallazgo["origen"] == "manual"
     assert hallazgo["comentario"] == "leve"
 
@@ -458,6 +458,11 @@ def test_modelo_onnx_multietiqueta_aplica_sigmoide_y_umbral(monkeypatch, tmp_pat
     assert [c for c, _ in propuestos] == ["a", "d", "c"]            # ordenadas de mayor a menor
     assert np.isclose(propuestos[0][1], 1 / (1 + np.exp(-3.0)))
     assert modelo.multietiqueta is True
+    # Con `informados`, las salidas que no se informan se descartan aunque superen el umbral.
+    solo = ModeloOnnxMultietiqueta(nombre="e2", papel="hallazgos", ruta=ruta,
+                                   clases=["a", "b", "c", "d"], umbral=0.5, informados=["c", "d"])
+    solo._sesion = Sesion()
+    assert [c for c, _ in solo.predecir_hallazgos("cualquiera.jpg")] == ["d", "c"]
 
 
 def test_etapa2_definida_en_el_registro_con_clases_y_mapa_coherentes(tmp_path):
@@ -467,6 +472,9 @@ def test_etapa2_definida_en_el_registro_con_clases_y_mapa_coherentes(tmp_path):
     assert d["clases"] == ["alveolar_pattern", "bronchial_pattern", "cardiomegaly", "interstitial_pattern",
                            "mass", "megaesophagus", "pleural_effusion", "pneumothorax"]
     assert set(d["hallazgo_por_clase"]) == set(d["clases"])
+    from src.manifiesto import HALLAZGOS_INFORMADOS
+    assert set(d["informados"]) == set(HALLAZGOS_INFORMADOS)      # los cinco del protocolo, sin masa
+    assert set(d["informados"]) < set(d["clases"])
     registro = RegistroModelos.desde_definiciones(DEFINICIONES, raiz=tmp_path)   # sin models/: no rompe
     assert "etapa2_hallazgos" in {x["nombre"] for x in registro.no_disponibles}
 

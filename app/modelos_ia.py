@@ -49,6 +49,10 @@ DEFINICIONES = {
         "tipo": "multietiqueta",
         "ruta": "models/etapa2_hallazgos.onnx",
         "umbral": 0.9,
+        # El archivo tiene ocho salidas, pero la aplicacion solo propone los cinco hallazgos informados del
+        # proyecto (spec 010, protocolo version 2): masa, megaesofago y neumotorax se calculan y se descartan.
+        "informados": ["cardiomegaly", "alveolar_pattern", "bronchial_pattern", "pleural_effusion",
+                       "interstitial_pattern"],
         "clases": ["alveolar_pattern", "bronchial_pattern", "cardiomegaly", "interstitial_pattern",
                    "mass", "megaesophagus", "pleural_effusion", "pneumothorax"],
         "hallazgo_por_clase": {
@@ -164,17 +168,20 @@ class ModeloOnnxMultietiqueta(ModeloOnnx):
 
     multietiqueta = True
 
-    def __init__(self, nombre, papel, ruta, clases, hallazgo_por_clase=None, umbral=0.5):
+    def __init__(self, nombre, papel, ruta, clases, hallazgo_por_clase=None, umbral=0.5, informados=None):
         super().__init__(nombre, papel, ruta, clases, hallazgo_por_clase, calibrado=False)
         self.umbral = float(umbral)
+        # Clases que se pueden proponer; None = todas. Las demas salidas del archivo se ignoran.
+        self.informados = set(informados) if informados is not None else set(self.clases)
 
     def predecir_hallazgos(self, ruta_imagen):
-        """Lista de (clase, probabilidad) de las clases que superan el umbral, de mayor a menor."""
+        """Lista de (clase, probabilidad) de las clases informadas que superan el umbral, de mayor a menor."""
         sesion = self._cargar()
         entrada = preparar_entrada(ruta_imagen)
         salida = sesion.run(None, {sesion.get_inputs()[0].name: entrada})[0][0]
         probabilidades = _sigmoide(np.asarray(salida, dtype=np.float64))
-        propuestos = [(c, float(p)) for c, p in zip(self.clases, probabilidades) if p >= self.umbral]
+        propuestos = [(c, float(p)) for c, p in zip(self.clases, probabilidades)
+                      if c in self.informados and p >= self.umbral]
         return sorted(propuestos, key=lambda x: x[1], reverse=True)
 
 
@@ -207,7 +214,8 @@ class RegistroModelos:
                 if d.get("tipo") == "multietiqueta":
                     modelos.append(ModeloOnnxMultietiqueta(
                         nombre=nombre, papel=d["papel"], ruta=ruta, clases=d["clases"],
-                        hallazgo_por_clase=d.get("hallazgo_por_clase"), umbral=d.get("umbral", 0.5)))
+                        hallazgo_por_clase=d.get("hallazgo_por_clase"), umbral=d.get("umbral", 0.5),
+                        informados=d.get("informados")))
                 else:
                     modelos.append(ModeloOnnx(nombre=nombre, papel=d["papel"], ruta=ruta,
                                               clases=d["clases"],

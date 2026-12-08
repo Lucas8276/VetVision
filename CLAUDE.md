@@ -46,6 +46,7 @@ python scripts/preparar_manifiestos.py --unne-dir <anonimizada> --particion-vetx
 python scripts/medir_fuente.py --manifiestos <carpeta> ...          # prueba de fuente (3 condiciones); --versiones ig1,ig2a,ig2b,ig2c,ig2d --diagnostico mide la escalera ig2 y donde esta la fuga
 python scripts/entrenar_unico.py --manifiestos <carpeta> --cabezas {0,1,2,1+2,0+1+2} --alternativa {a,b,mezclada,linea_base} --semilla 42 --carpeta-resultados <dir>
 python scripts/medir_confianza.py --manifiestos <carpeta> --modelo-unico <modelo_42.pt> --salida <dir>   # confianza por fuente vs Corrida 4
+python scripts/medir_evidencia_promocion.py --manifiestos <carpeta> --modelo-pt <modelo_42.pt> --modelo-onnx <modelo_42.onnx> --unne-dir <jpgs> --salida <dir>   # evidencia de G5, G7, G8 y G9 (cuaderno colab_unico_04)
 python scripts/verificar_png_unne.py ...                            # revisar los .png de 16 bits antes de subirlos
 python -m src.decision linea-base --db <mlflow.db>                  # linea base de 3 semillas por etapa
 python -m src.decision tabla --db <mlflow.db> --salida specs/010-modelo-unico-tres-salidas/decision.md

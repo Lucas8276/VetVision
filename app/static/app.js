@@ -7,7 +7,7 @@ const TIPOS_HALLAZGO_RESPALDO = [
   { id: "patron_bronquial", etiqueta: "Patrón bronquial" },
   { id: "patron_vascular", etiqueta: "Patrón vascular" },
   { id: "patron_intersticial", etiqueta: "Patrón intersticial" },
-  { id: "efusion_pleural", etiqueta: "Efusión pleural" },
+  { id: "efusion_pleural", etiqueta: "Derrame pleural" },
   { id: "neumotorax", etiqueta: "Neumotórax" },
   { id: "cardiomegalia", etiqueta: "Cardiomegalia" },
   { id: "masa_nodulo", etiqueta: "Masa o nódulo" },

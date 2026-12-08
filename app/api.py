@@ -36,7 +36,7 @@ CATALOGO_HALLAZGOS = {
     "patron_bronquial": "Patrón bronquial",
     "patron_vascular": "Patrón vascular",
     "patron_intersticial": "Patrón intersticial",
-    "efusion_pleural": "Efusión pleural",
+    "efusion_pleural": "Derrame pleural",
     "neumotorax": "Neumotórax",
     "cardiomegalia": "Cardiomegalia",
     "masa_nodulo": "Masa o nódulo",
