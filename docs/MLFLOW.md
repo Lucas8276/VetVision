@@ -100,6 +100,8 @@ Estado al 2026-12-06: **código y cuadernos listos y probados con datos sintéti
   (más épocas, variaciones de imagen, tasa de aprendizaje). Cada corrida lleva `--variante`: no registra versión, no entra en la
   tabla de decisión y se compara con `scripts/comparar_exploracion.py` (una semilla como filtro; tres solo si supera el margen).
   El mismo cuaderno mide el triaje del modelo promovido sobre la UNNE con veredicto (`scripts/medir_triaje_unne.py`, exploratoria).
+  Resultado (2026-12-09): con 3 semillas, `e30` y `sin_aspecto` superan a la referencia; la mejor época de `e30` fue la última, así que
+  `colab_unico_07_mas_epocas` repite con 60 épocas (`e60`, y opcionalmente `e60_sin_aspecto`) en la misma carpeta de exploración.
 - **Qué no se midió**: nada de lo anterior corrió en Colab real. Falta la corrida de humo del seguimiento, la prueba de fuente,
   la línea base y las alternativas (tareas T006, T033 a T035, T047, T054 y T062 de la spec).
 
