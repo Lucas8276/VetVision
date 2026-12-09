@@ -163,8 +163,12 @@ def _exigir_aprobacion(aprobado_por):
     return persona
 
 
-def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a, copiar_pt_a=None, pt=None, motivo="", destino_db=None):
+def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a, copiar_pt_a=None, pt=None, motivo="", destino_db=None, onnx=None):
     """Promueve una version a `champion`: copia el ONNX (y el .pt si se da) y mueve el alias en UNA operacion que registra el motivo.
+
+    El ONNX sale de la copia que guarda el registro. Si esa copia ya no existe (en Colab queda en el disco de la sesion y se
+    pierde al cerrarla), se usa `onnx` (el archivo que dejo el entrenamiento), pero solo si pesa lo mismo que la version
+    registrada (`tamano_onnx_bytes`); si no coincide, se niega.
 
     Exige `aprobado_por` (una persona) y un `promocion.json` con `promovible=si` (harness promocion). Sin eso se NIEGA sin tocar
     nada. Volver atras es mover el alias a la version anterior (`marcar_champion`). NO lo llama ninguna otra parte del codigo."""
@@ -176,10 +180,17 @@ def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a,
     v = cliente.get_model_version(nombre_modelo, str(version))
     import mlflow
 
-    carpeta = mlflow.artifacts.download_artifacts(artifact_uri=v.source)
-    onnxs = sorted(Path(carpeta).rglob("*.onnx"))
+    try:
+        onnxs = sorted(Path(mlflow.artifacts.download_artifacts(artifact_uri=v.source)).rglob("*.onnx"))
+    except Exception:  # noqa: BLE001 - la copia del registro puede no existir mas; se intenta con el archivo explicito
+        onnxs = []
     if not onnxs:
-        raise FileNotFoundError("la version no contiene un .onnx")
+        if not onnx or not Path(onnx).exists():
+            raise FileNotFoundError("la copia del registro no esta disponible y no se dio un --onnx que exista")
+        esperado, real = v.tags.get("tamano_onnx_bytes"), Path(onnx).stat().st_size
+        if esperado is None or int(esperado) != real:
+            raise ValueError(f"el --onnx no coincide con la version registrada (pesa {real} bytes; la version registra {esperado})")
+        onnxs = [Path(onnx)]
     if copiar_pt_a and (not pt or not Path(pt).exists()):
         raise FileNotFoundError("falta el .pt de la version para copiarlo")
     copiado = []
@@ -238,6 +249,7 @@ def main(argv=None):
     p.add_argument("--copiar-onnx-a", default=None)
     p.add_argument("--copiar-pt-a", default=None)
     p.add_argument("--pt", default=None)
+    p.add_argument("--onnx", default=None, help="ONNX del entrenamiento, si la copia del registro ya no existe (se verifica su tamano)")
     p.add_argument("--motivo", default="")
     p.add_argument("--solo-alias", action="store_true", help="solo mueve el alias champion (documentar lo vigente o volver atras)")
     a = ap.parse_args(argv)
@@ -251,7 +263,7 @@ def main(argv=None):
         if a.solo_alias:
             v = marcar_champion(a.db, a.modelo, a.version, a.aprobado_por, a.motivo)
         else:
-            v = promover(a.db, a.modelo, a.version, a.aprobado_por, a.promocion, a.copiar_onnx_a, a.copiar_pt_a, a.pt, a.motivo)
+            v = promover(a.db, a.modelo, a.version, a.aprobado_por, a.promocion, a.copiar_onnx_a, a.copiar_pt_a, a.pt, a.motivo, onnx=a.onnx)
     except (ValueError, FileNotFoundError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1

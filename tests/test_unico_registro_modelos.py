@@ -116,6 +116,28 @@ def test_promover_con_aprobacion_copia_los_archivos_y_mueve_el_alias(tmp_path):
     assert onnx_dest.exists() and pt_dest.read_bytes() == b"pesos"
 
 
+def test_si_la_copia_del_registro_se_perdio_se_promueve_con_el_onnx_explicito_solo_si_pesa_lo_mismo(tmp_path):
+    import shutil
+
+    db, f = tmp_path / "mlflow.db", _onnx_sintetico(tmp_path / "m.onnx")
+    rm.registrar(db, "vetvision-etapa0", f, "c1", {"tamano_onnx_bytes": str(f.stat().st_size)})
+    shutil.rmtree(tmp_path / "modelos_mlflow")                    # como en Colab: la copia del registro quedo en un disco que ya no existe
+    destino = tmp_path / "oficial.onnx"
+    with pytest.raises(FileNotFoundError):                         # sin un archivo explicito no hay nada que promover
+        rm.promover(db, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), destino)
+    otro = tmp_path / "otro.onnx"
+    otro.write_bytes(f.read_bytes() + b"x")
+    with pytest.raises(ValueError, match="no coincide"):           # un archivo de otro tamano no es la version registrada
+        rm.promover(db, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), destino, onnx=otro)
+    cliente, _ = rm._cliente(db)
+    with pytest.raises(Exception):
+        cliente.get_model_version_by_alias("vetvision-etapa0", "champion")
+    assert not destino.exists()
+    assert rm.promover(db, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), destino, onnx=f) == 1
+    assert destino.read_bytes() == f.read_bytes()
+    assert cliente.get_model_version_by_alias("vetvision-etapa0", "champion").version in (1, "1")
+
+
 def test_si_la_copia_falla_no_queda_champion_ni_archivos_a_medias(tmp_path):
     db, f = tmp_path / "mlflow.db", _onnx_sintetico(tmp_path / "m.onnx")
     rm.registrar(db, "vetvision-etapa0", f, "c1")
