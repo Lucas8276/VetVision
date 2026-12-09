@@ -72,6 +72,9 @@ def _args(argv):
     ap.add_argument("--sin-vetxray-region", action="store_true", help="Igual que --n-vx 0.")
     ap.add_argument("--etiquetas-externas", default="", help="CSV anonimo (stem, grupo, y_nosano) de la UNNE: solo la evaluacion lo lee (T5).")
     ap.add_argument("--variaciones-aspecto", choices=["si", "no"], default="si")
+    ap.add_argument("--variaciones-geometria", choices=["si", "no"], default="no", help="Giro, acercamiento y corrimiento leves, iguales para toda placa.")
+    ap.add_argument("--variante", default="", help="Nombre de una prueba de exploracion (FR-036): la corrida queda aparte, no entra "
+                    "en la tabla de decision y no registra version.")
     ap.add_argument("--registrar-modelo", choices=["si", "no"], default="si", help="Registra el ONNX como version retadora (solo corridas terminadas).")
     ap.add_argument("--batch", type=int, default=16)
     ap.add_argument("--lr", type=float, default=0.0, help="LR de las cabezas; 0 = el de la receta.")
@@ -307,6 +310,12 @@ def datos_del_registro(activas, n_vx):
     return "vetxray+unne"
 
 
+def nombre_de_corrida(args):
+    """Nombre de la corrida en el registro; una exploracion lleva su variante para no mezclarse con el protocolo."""
+    base = args.nombre_corrida or f"unico_{args.alternativa}_{args.cabezas}_{args.receta}"
+    return f"{base}_x_{args.variante}" if args.variante else base
+
+
 def registrar_version(args, seg, activas, estado, puntaje, out_dir, hash_grupo, huella_ckpt, h):
     """Exporta el ONNX y lo registra como version RETADORA (nunca promueve). Nunca interrumpe el entrenamiento."""
     try:
@@ -321,7 +330,7 @@ def registrar_version(args, seg, activas, estado, puntaje, out_dir, hash_grupo, 
         nombre = f"vetvision-etapa{ETAPA_DE_CABEZA[activas[0]]}" if len(activas) == 1 else "vetvision-unico"
         grupo = hash_grupo(args.cabezas, args.alternativa, args.receta, args.ponderacion, args.variante_imagen, args.procesamiento,
                            huella_ckpt)
-        corrida = args.nombre_corrida or f"unico_{args.alternativa}_{args.cabezas}_{args.receta}"
+        corrida = nombre_de_corrida(args)
         etiquetas = {"grupo_semillas": grupo, "puntaje": f"{puntaje:.6f}", "huella_validacion": h["huella_validacion"],
                      "variante_imagen": args.variante_imagen, "procesamiento": args.procesamiento,
                      "alternativa": args.alternativa, "receta": args.receta, "cabezas": args.cabezas,
@@ -396,6 +405,14 @@ def entrenar(args):
     variacion = None
     if args.variaciones_aspecto == "si":
         from src.multitarea import variaciones_aspecto as variacion
+    if args.variaciones_geometria == "si":
+        from src.multitarea import variaciones_geometria
+
+        aspecto = variacion
+
+        def variacion(x, g):                       # primero la geometria, despues el aspecto (si esta activo)
+            x = variaciones_geometria(x, g)
+            return aspecto(x, g) if aspecto else x
 
     # ---------- modelo ----------
     receta = RECETAS[args.receta]
@@ -429,6 +446,9 @@ def entrenar(args):
               "n_train": int(len(idx_train)), "n_val": int(len(idx_val)), "grupos_compartidos": 0,
               "unfreeze_layers": ",".join(receta["unfreeze"] or ["todo"]), "backbone_lr_factor": args.backbone_lr_factor,
               "n_total": int(len(M)), "precision": {None: "fp32", torch.bfloat16: "bf16", torch.float16: "fp16"}[dtype]}
+    if args.variante:                              # solo en exploracion: las corridas del protocolo conservan su grupo de semillas
+        params.update({"variante": args.variante, "variaciones_aspecto": args.variaciones_aspecto,
+                       "variaciones_geometria": args.variaciones_geometria})
     seg = SinSeguimiento() if SinSeguimiento else None
     if args.mlflow == "si" and SeguimientoUnico:
         seg = SeguimientoUnico(etapas)
@@ -442,9 +462,10 @@ def entrenar(args):
                                 "ponderacion": params["ponderacion"], "especie": "perro",
                                 "huella_ajuste": h["huella_ajuste"], "huella_validacion": huella_etapa[etapa], "modelo_unico": unico,
                                 **({"regla_decision": regla} if regla else {}),
+                                **({"variante": args.variante} if args.variante else {}),
                                 **({"humo": "si"} if args.prueba else {})}
         seg.iniciar(args.mlflow_dir or (carpeta_por_defecto() if carpeta_por_defecto else str(out_dir / "mlflow")),
-                    args.nombre_corrida or f"unico_{args.alternativa}_{args.cabezas}_{args.receta}", args.reanudar, etiquetas, params)
+                    nombre_de_corrida(args), args.reanudar, etiquetas, params)
         seg.instalar_gancho()
 
     # ---------- reanudar ----------
@@ -540,7 +561,9 @@ def entrenar(args):
     (out_dir / f"resultados_{args.semilla}.json").write_text(json.dumps(_limpio(resultado), indent=1, sort_keys=True), encoding="utf-8")
     seguia = bool(getattr(seg, "activa", False))
     seg.fin(por_etapa, motivos_sin_auc=motivos)
-    if args.registrar_modelo == "si" and seguia:
+    if args.variante and args.registrar_modelo == "si":
+        print("exploracion: no se registra version del modelo (FR-036)", flush=True)
+    elif args.registrar_modelo == "si" and seguia:
         registrar_version(args, seg, activas, mejor_estado, mejor_puntaje, out_dir, hash_modelo_unico, huella_ckpt, h)
     print(f"mejor epoca: {mejor_epoca}/{args.epocas} - resultados en {out_dir.name}", flush=True)
     return resultado

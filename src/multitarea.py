@@ -133,3 +133,27 @@ def variaciones_aspecto(lote, generador):
             u = F.interpolate(chico, size=(h, w), mode="bilinear", align_corners=False)
         salida.append((u.squeeze(0).clamp(0, 1) * 2.0 - 1.0) * 1024.0)
     return torch.stack(salida).to(lote.dtype)
+
+
+GIRO_MAX_GRADOS, ZOOM_RANGO, CORRIMIENTO_MAX = 8.0, (0.9, 1.1), 0.06
+
+
+def variaciones_geometria(lote, generador):
+    """Mueve la GEOMETRIA de cada placa de un lote normalizado (B, 1, H, W) en [-1024, 1024]: giro (hasta 8 grados),
+    acercamiento (0,9 a 1,1) y corrimiento (hasta 6 % del lado). Sin espejado: cambiaria el lado del animal.
+
+    Misma distribucion para toda placa: no recibe ni la fuente ni la etiqueta (FR-019). Lo que queda fuera de la placa
+    se rellena con negro (-1024). Todo el azar sale de `generador` (CPU): reproducible con la misma semilla.
+    Solo se usa en corridas de exploracion (FR-036); el modelo promovido no se entreno con esto."""
+    n = lote.shape[0]
+    r = torch.rand(n, 4, generator=generador)
+    angulo = (r[:, 0] * 2 - 1) * (GIRO_MAX_GRADOS * np.pi / 180.0)
+    zoom = ZOOM_RANGO[0] + r[:, 1] * (ZOOM_RANGO[1] - ZOOM_RANGO[0])
+    theta = torch.zeros(n, 2, 3)
+    theta[:, 0, 0], theta[:, 0, 1] = torch.cos(angulo) / zoom, -torch.sin(angulo) / zoom
+    theta[:, 1, 0], theta[:, 1, 1] = torch.sin(angulo) / zoom, torch.cos(angulo) / zoom
+    theta[:, :, 2] = (r[:, 2:4] * 2 - 1) * (2 * CORRIMIENTO_MAX)
+    x = lote.float() + 1024.0                      # el relleno de grid_sample es 0: se corre para que 0 sea negro
+    rejilla = F.affine_grid(theta.to(x.device), list(x.shape), align_corners=False)
+    y = F.grid_sample(x, rejilla, mode="bilinear", padding_mode="zeros", align_corners=False)
+    return (y - 1024.0).clamp(-1024.0, 1024.0).to(lote.dtype)

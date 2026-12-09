@@ -260,7 +260,7 @@ def recolectar(db):
         etapa_de = {v: k for k, v in EXPERIMENTOS.items()}
         for r in corridas:
             t = r.data.tags
-            if t.get("humo") == "si" or t.get("alternativa") not in ("a", "b"):
+            if t.get("humo") == "si" or t.get("variante") or t.get("alternativa") not in ("a", "b"):   # exploracion: fuera (FR-036)
                 continue
             clave = (t["alternativa"], t.get("receta", "?"), t.get("ponderacion", "?"))
             etapa = etapa_de[nombres[r.info.experiment_id]]

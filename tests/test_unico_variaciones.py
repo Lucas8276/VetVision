@@ -52,3 +52,28 @@ def test_una_placa_aparece_alterada_o_igual_segun_el_azar_no_segun_su_contenido(
     ya_cambio = ((x - y).abs().flatten(1).amax(dim=1) > 1.0)
     ya_cambio2 = ((x.flip(0) - y2).abs().flatten(1).amax(dim=1) > 1.0)
     assert torch.equal(ya_cambio, ya_cambio2)
+
+
+# ---------- variaciones geometricas (solo exploracion, FR-036) ----------
+
+def test_la_geometria_conserva_forma_tipo_y_rango_y_es_reproducible():
+    from src.multitarea import variaciones_geometria
+
+    x = _lote()
+    a = variaciones_geometria(x, torch.Generator().manual_seed(1))
+    b = variaciones_geometria(x, torch.Generator().manual_seed(1))
+    c = variaciones_geometria(x, torch.Generator().manual_seed(2))
+    assert a.shape == x.shape and a.dtype == x.dtype and a.min() >= -1024.0 - 1e-3 and a.max() <= 1024.0 + 1e-3
+    assert torch.equal(a, b) and not torch.equal(a, c)
+    assert list(inspect.signature(variaciones_geometria).parameters) == ["lote", "generador"]
+
+
+def test_la_geometria_mueve_la_placa_poco_y_rellena_con_negro():
+    from src.multitarea import variaciones_geometria
+
+    x = torch.full((32, 1, 64, 64), 1024.0)                       # placas totalmente blancas
+    y = variaciones_geometria(x, torch.Generator().manual_seed(3))
+    centro = y[:, :, 16:48, 16:48]
+    assert torch.allclose(centro, torch.full_like(centro, 1024.0), atol=1e-2)   # el centro nunca sale de la placa
+    assert (y < 0).any() and y.min() >= -1024.0 - 1e-3            # en algun borde entra el relleno, que es negro
+    assert (y > 0).float().mean() > 0.8                           # el movimiento es leve: la placa sigue casi entera

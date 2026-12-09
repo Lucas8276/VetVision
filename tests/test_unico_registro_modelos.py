@@ -122,6 +122,7 @@ def test_si_la_copia_del_registro_se_perdio_se_promueve_con_el_onnx_explicito_so
     db, f = tmp_path / "mlflow.db", _onnx_sintetico(tmp_path / "m.onnx")
     rm.registrar(db, "vetvision-etapa0", f, "c1", {"tamano_onnx_bytes": str(f.stat().st_size)})
     shutil.rmtree(tmp_path / "modelos_mlflow")                    # como en Colab: la copia del registro quedo en un disco que ya no existe
+    shutil.rmtree(tmp_path / "modelos_registrados")               # y tampoco esta el respaldo (versiones registradas antes de que existiera)
     destino = tmp_path / "oficial.onnx"
     with pytest.raises(FileNotFoundError):                         # sin un archivo explicito no hay nada que promover
         rm.promover(db, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), destino)
@@ -175,3 +176,19 @@ def test_el_codigo_no_promueve_desde_ninguna_otra_parte():
         p = RAIZ / ruta
         if p.exists():
             assert "promover(" not in p.read_text(encoding="utf-8"), ruta
+
+
+def test_el_respaldo_al_lado_de_la_base_alcanza_para_promover_si_la_copia_del_registro_se_perdio(tmp_path):
+    import shutil
+
+    local, drive = tmp_path / "sesion" / "mlflow.db", tmp_path / "drive" / "mlflow.db"
+    local.parent.mkdir()
+    drive.parent.mkdir()
+    f = _onnx_sintetico(tmp_path / "m.onnx")
+    assert rm.registrar(local, "vetvision-etapa0", f, "c1", {"tamano_onnx_bytes": str(f.stat().st_size)}, destino_db=drive) == 1
+    respaldo = rm.ruta_de_respaldo(drive, "vetvision-etapa0", 1)
+    assert respaldo.read_bytes() == f.read_bytes() and respaldo.parent.name == "modelos_registrados"
+    shutil.rmtree(local.parent / "modelos_mlflow")                # se cerro la sesion: la copia del registro ya no esta
+    destino = tmp_path / "oficial.onnx"
+    assert rm.promover(drive, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), destino) == 1
+    assert destino.read_bytes() == f.read_bytes()

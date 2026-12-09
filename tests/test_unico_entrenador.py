@@ -169,3 +169,42 @@ def test_las_lineas_base_usan_las_mismas_rutas_de_codigo_y_la_misma_particion(tm
     assert por_alt["linea_base"].data.tags["cabezas"] == cabezas
     if cabezas == "2":
         assert sum(k.startswith("auc/") for k in por_alt["linea_base"].data.metrics) == 6
+
+
+# ---------- corridas de exploracion (FR-036) ----------
+
+def test_una_exploracion_queda_aparte_y_no_registra_version(tmp_path, capsys):
+    mlflow = pytest.importorskip("mlflow")
+    from src.decision import recolectar
+
+    comun = ["--cabezas", "0+1+2", "--epocas", "1"]
+    assert _correr(tmp_path, *comun, carpeta="normal", mlflow="si") == 0
+    assert _correr(tmp_path, *comun, "--variante", "geometria", "--variaciones-geometria", "si", carpeta="expl", mlflow="si") == 0
+    assert "no se registra version" in capsys.readouterr().out
+    assert not (tmp_path / "expl" / "modelo_42.onnx").exists() and (tmp_path / "expl" / "modelo_42.pt").exists()
+    assert _resultado(tmp_path, "expl")["params"]["variante"] == "geometria"
+    assert "variante" not in _resultado(tmp_path, "normal")["params"]            # el protocolo conserva su grupo de semillas
+    db = tmp_path / "mlf" / "mlflow.db"
+    mlflow.set_tracking_uri("sqlite:///" + str(db).replace("\\", "/"))
+    runs = mlflow.search_runs(experiment_names=["vetxray-etapa1"], output_format="list")
+    por_variante = {r.data.tags.get("variante", ""): r for r in runs}
+    assert set(por_variante) == {"", "geometria"}
+    assert por_variante[""].data.tags["grupo_semillas"] != por_variante["geometria"].data.tags["grupo_semillas"]
+    assert por_variante["geometria"].info.run_name.endswith("_x_geometria")
+
+
+def test_la_tabla_de_decision_no_cuenta_las_exploraciones(tmp_path):
+    pytest.importorskip("mlflow")
+    import argparse
+
+    from src.decision import recolectar
+
+    carpeta = tmp_path / "man"
+    eu.escribir_cache_de_prueba(carpeta, argparse.Namespace(variante_imagen="jpg454", procesamiento="ig1"))
+    comun = ["--manifiestos", str(carpeta), "--mlflow", "si", "--mlflow-dir", str(tmp_path / "mlf"), "--base", "mini", "--epocas", "1",
+             "--batch", "8", "--cabezas", "0+1+2", "--alternativa", "a", "--receta", "parcial", "--registrar-modelo", "no"]
+    assert eu.main([*comun, "--semilla", "42", "--carpeta-resultados", str(tmp_path / "a42")]) == 0
+    assert eu.main([*comun, "--semilla", "42", "--variante", "e30", "--carpeta-resultados", str(tmp_path / "x42")]) == 0
+    cand = recolectar(tmp_path / "mlf" / "mlflow.db")["candidatos"]
+    assert [c["nombre"] for c in cand] == ["a_parcial_igual"]
+    assert all(c["etapas"][e]["n_terminadas"] == 1 for c in cand for e in (0, 1, 2))   # la exploracion no suma una semilla

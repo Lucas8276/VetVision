@@ -51,6 +51,27 @@ def _volcar(db, destino):
     os.replace(tmp, destino)
 
 
+CARPETA_RESPALDO = "modelos_registrados"
+
+
+def ruta_de_respaldo(db, nombre_modelo, version):
+    """Donde queda la copia del ONNX de una version, al lado de la base (`db`)."""
+    return Path(db).resolve().parent / CARPETA_RESPALDO / f"{nombre_modelo}_v{version}.onnx"
+
+
+def _respaldar(onnx, db, nombre_modelo, version):
+    """Copia el ONNX al lado de la base de destino (Drive). En Colab la copia propia del registro queda en el disco de la
+    sesion y se pierde al cerrarla; esta es la que sobrevive. Si falla se avisa, pero no se interrumpe nada."""
+    try:
+        destino = ruta_de_respaldo(db, nombre_modelo, version)
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        tmp = destino.with_name(destino.name + ".tmp")
+        shutil.copyfile(onnx, tmp)
+        os.replace(tmp, destino)
+    except Exception as e:  # noqa: BLE001
+        _avisar(f"no se pudo respaldar el ONNX de la version {version} ({type(e).__name__}: {str(e)[:120]}).")
+
+
 def _cliente(db, carpeta_artefactos=None):
     import mlflow
     from mlflow import MlflowClient
@@ -112,6 +133,7 @@ def registrar(db, nombre_modelo, onnx, corrida_origen, etiquetas=None, estado="t
         for k, v in limpias.items():
             if k in ETIQUETAS_DE_VERSION:
                 cliente.set_model_version_tag(nombre_modelo, str(version), k, v)
+        _respaldar(onnx, destino_db or db, nombre_modelo, version)
         _volcar(db, destino_db)
         print(f"MLflow: version {version} de '{nombre_modelo}' registrada (rol={limpias['rol']}).", flush=True)
         return version
@@ -167,8 +189,9 @@ def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a,
     """Promueve una version a `champion`: copia el ONNX (y el .pt si se da) y mueve el alias en UNA operacion que registra el motivo.
 
     El ONNX sale de la copia que guarda el registro. Si esa copia ya no existe (en Colab queda en el disco de la sesion y se
-    pierde al cerrarla), se usa `onnx` (el archivo que dejo el entrenamiento), pero solo si pesa lo mismo que la version
-    registrada (`tamano_onnx_bytes`); si no coincide, se niega.
+    pierde al cerrarla), se usa el respaldo que `registrar` deja al lado de la base (`modelos_registrados/`) o, si se da,
+    `onnx` (el archivo que dejo el entrenamiento); en los dos casos solo si pesa lo mismo que la version registrada
+    (`tamano_onnx_bytes`); si no coincide, se niega.
 
     Exige `aprobado_por` (una persona) y un `promocion.json` con `promovible=si` (harness promocion). Sin eso se NIEGA sin tocar
     nada. Volver atras es mover el alias a la version anterior (`marcar_champion`). NO lo llama ninguna otra parte del codigo."""
@@ -185,6 +208,9 @@ def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a,
     except Exception:  # noqa: BLE001 - la copia del registro puede no existir mas; se intenta con el archivo explicito
         onnxs = []
     if not onnxs:
+        respaldos = [r for r in (ruta_de_respaldo(d, nombre_modelo, version) for d in (destino_db, db) if d) if r.exists()]
+        if not onnx and respaldos:
+            onnx = respaldos[0]                            # la copia que `registrar` dejo al lado de la base
         if not onnx or not Path(onnx).exists():
             raise FileNotFoundError("la copia del registro no esta disponible y no se dio un --onnx que exista")
         esperado, real = v.tags.get("tamano_onnx_bytes"), Path(onnx).stat().st_size

@@ -96,6 +96,10 @@ Estado al 2026-12-06: **código y cuadernos listos y probados con datos sintéti
   corridas citadas; la regla v1 y el piso de 0,005 vienen de `contracts/protocolo.yaml`, estado `propuesto`).
 - **Cuadernos** (`notebooks/colab/unico/colab_unico_00..03`): clonan la rama y llaman a los scripts del repositorio, no los copian
   con `%%writefile`; **la rama debe estar subida a origin** para que Colab la encuentre.
+- **Exploración** (`colab_unico_06_exploracion`, FR-036): pruebas para descartar opciones sobre la configuración promovida
+  (más épocas, variaciones de imagen, tasa de aprendizaje). Cada corrida lleva `--variante`: no registra versión, no entra en la
+  tabla de decisión y se compara con `scripts/comparar_exploracion.py` (una semilla como filtro; tres solo si supera el margen).
+  El mismo cuaderno mide el triaje del modelo promovido sobre la UNNE con veredicto (`scripts/medir_triaje_unne.py`, exploratoria).
 - **Qué no se midió**: nada de lo anterior corrió en Colab real. Falta la corrida de humo del seguimiento, la prueba de fuente,
   la línea base y las alternativas (tareas T006, T033 a T035, T047, T054 y T062 de la spec).
 
