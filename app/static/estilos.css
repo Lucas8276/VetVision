@@ -350,3 +350,44 @@ button.vv-peligro:hover:not(:disabled) { background: rgba(248, 113, 113, .1); }
   .vv-estudio-detalle { flex-direction: column; }
   .vv-region-valor { font-size: 24px; }
 }
+
+/* ---------------------------------------------------------------- comparativa de modelos (spec 010, FR-035) */
+
+.vv-comparativa { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin: 12px 0; }
+
+.vv-comparativa-columna {
+  border: 1px solid var(--vv-borde-fuerte);
+  border-radius: var(--vv-radio);
+  padding: 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vv-comparativa-columna[data-modelo="nuevo"] { border-color: rgba(45, 212, 191, .45); }
+.vv-comparativa-columna h3 { margin: 0; }
+.vv-comparativa-columna h4 {
+  margin: 10px 0 0;
+  font: 600 12.5px/1.2 var(--vv-fuente-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--vv-texto-2);
+}
+
+.vv-comparativa-fila { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+.vv-barra-comparativa { margin: 4px 0; }
+.vv-barra-confianza .vv-umbral-visible { background: var(--vv-advertencia); }
+
+.vv-tabla-comparativa { min-width: 0; font-size: 13.5px; }
+.vv-tabla-comparativa .vv-num { font-family: var(--vv-fuente-mono); white-space: nowrap; }
+.vv-tabla-comparativa .vv-fila-propuesta td:first-child { color: var(--vv-acento); font-weight: 600; }
+
+.vv-boton-mapa { min-height: 32px; padding: 4px 10px; font-size: 12.5px; white-space: nowrap; }
+
+.vv-mapa { margin: 8px 0 0; }
+.vv-mapa[hidden] { display: none; }
+.vv-mapa figcaption { font-size: 13px; color: var(--vv-texto-2); margin-bottom: 6px; }
+.vv-mapa img { width: 100%; border-radius: 10px; border: 1px solid var(--vv-borde); background: #000; display: block; }
+.vv-tabla-comparativa th, .vv-tabla-comparativa td { padding: 8px; }

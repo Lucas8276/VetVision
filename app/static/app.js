@@ -184,6 +184,159 @@ function filaHallazgo(h) {
   `;
 }
 
+// ---------------------------------------------------------------- comparativa de modelos (spec 010, FR-035)
+
+function vvPct(valor, decimales = 1) {
+  return valor == null ? "sin dato" : `${(valor * 100).toFixed(decimales).replace(".", ",")} %`;
+}
+
+function vvCifra(valor) {
+  return valor == null ? "sin dato" : valor.toFixed(4).replace(".", ",");
+}
+
+// Barra de una probabilidad con la marca del umbral contra el que se decide.
+function vvBarra(probabilidad, umbral, supera) {
+  const ancho = Math.max(0, Math.min(100, (probabilidad || 0) * 100));
+  return `
+    <div class="vv-barra-confianza vv-barra-comparativa">
+      <span style="width:${ancho}%; background:var(--vv-${supera ? "acento" : "texto-2"});"></span>
+      <span class="vv-umbral vv-umbral-visible" style="left:${umbral * 100}%"></span>
+    </div>`;
+}
+
+// "Eficacia medida": la cifra de la evaluacion registrada, sobre que se midio y si se puede comparar con la otra.
+function vvReferencia(ref) {
+  if (!ref) return "";
+  const desvio = ref.desvio != null ? ` ± ${vvCifra(ref.desvio)}` : "";
+  const n = ref.n != null ? `, n = ${ref.n}` : "";
+  const comparable = ref.comparable
+    ? `<span class="vv-nivel vv-nivel-alta">comparable entre los dos</span>`
+    : `<span class="vv-nivel vv-nivel-media">no comparable entre los dos</span>`;
+  return `
+    <p class="vv-hallazgo-meta">
+      Eficacia medida: <strong>${escapar(ref.metrica)} ${vvCifra(ref.valor)}${desvio}</strong>
+      (${escapar(ref.sobre)}${n}). ${comparable}
+    </p>
+    ${ref.ademas ? `<p class="vv-hallazgo-meta">${escapar(ref.ademas)}</p>` : ""}`;
+}
+
+function vvBotonMapa(modelo, salida, titulo) {
+  return `<button type="button" class="vv-secundario vv-boton-mapa" data-modelo="${escapar(modelo)}"
+            data-salida="${escapar(salida)}" data-titulo="${escapar(titulo)}">Ver mapa</button>`;
+}
+
+function vvColumnaComparativa(r) {
+  const ref = r.referencia || {};
+  let region = `<p class="vv-hallazgo-meta">Sin modelo de región.</p>`;
+  if (r.region) {
+    region = `
+      <div class="vv-comparativa-fila">
+        <div><strong>${escapar(r.region.etiqueta)}</strong> · probabilidad de tórax ${vvPct(r.region.p_torax)}</div>
+        ${vvBotonMapa(r.id, "region", "Región (tórax)")}
+      </div>
+      ${vvBarra(r.region.p_torax, r.region.umbral, r.region.etiqueta === "TORAX")}
+      <p class="vv-hallazgo-meta">Decide tórax si supera ${vvPct(r.region.umbral, 0)}. Modelo: ${escapar(r.region.modelo)}.</p>`;
+  }
+
+  let triaje = "";
+  if (r.triaje) {
+    const noSano = r.triaje.etiqueta === "NO_SANO";
+    triaje = `
+      <h4>Triaje</h4>
+      <div class="vv-comparativa-fila">
+        <div><strong>${noSano ? "No sano" : "Sano"}</strong> · probabilidad de no sano ${vvPct(r.triaje.p_no_sano)}</div>
+        ${vvBotonMapa(r.id, "triaje", "Triaje (no sano)")}
+      </div>
+      ${vvBarra(r.triaje.p_no_sano, r.triaje.umbral, noSano)}
+      <p class="vv-hallazgo-meta">Decide no sano si supera ${vvPct(r.triaje.umbral, 0)}${r.triaje.calibrado ? "" : " (probabilidad sin calibrar)"}.</p>
+      ${vvReferencia(ref.triaje)}`;
+  }
+
+  let hallazgos = "";
+  if (r.hallazgos) {
+    const filas = r.hallazgos.evaluados.map((h) => `
+      <tr class="${h.propuesto ? "vv-fila-propuesta" : ""}">
+        <td>${escapar(h.tipo_etiqueta || h.tipo)}</td>
+        <td class="vv-num">${vvPct(h.probabilidad)}</td>
+        <td>${h.propuesto ? "propuesto" : "no"}</td>
+        <td class="vv-num">${h.auc != null ? vvCifra(h.auc) : "—"}</td>
+        <td>${vvBotonMapa(r.id, h.clase, h.tipo_etiqueta || h.tipo)}</td>
+      </tr>`).join("");
+    hallazgos = `
+      <h4>Hallazgos</h4>
+      <div class="vv-tabla-contenedor">
+        <table class="vv-tabla vv-tabla-comparativa">
+          <thead><tr><th>Hallazgo</th><th>Probabilidad</th><th>¿Lo propone?</th><th>AUC medida</th><th>Mapa</th></tr></thead>
+          <tbody>${filas}</tbody>
+        </table>
+      </div>
+      <p class="vv-hallazgo-meta">Propone un hallazgo si su probabilidad supera ${vvPct(r.hallazgos.umbral, 0)}.</p>
+      ${vvReferencia(ref.hallazgos)}`;
+  }
+
+  return `
+    <article class="vv-comparativa-columna" data-modelo="${escapar(r.id)}">
+      <h3>${escapar(r.etiqueta)}</h3>
+      <p class="vv-hallazgo-meta">${escapar(ref.descripcion || "")}</p>
+      <h4>Región</h4>
+      ${region}
+      ${vvReferencia(ref.region)}
+      ${r.motivo_sin_hallazgos ? `<p class="vv-nota-alerta">${escapar(r.motivo_sin_hallazgos)}</p>` : ""}
+      ${triaje}
+      ${hallazgos}
+      <figure class="vv-mapa" hidden>
+        <figcaption></figcaption>
+        <img alt="" />
+      </figure>
+      <p class="vv-hallazgo-meta">Tiempo de respuesta: ${r.tiempo_ms} ms. Fuente de las cifras: ${escapar(ref.fuente || "")}.</p>
+    </article>`;
+}
+
+async function vvCargarComparativa(codigo, destino) {
+  destino.innerHTML = `<p>Calculando la respuesta de los dos juegos de modelos…</p>`;
+  let datos;
+  try {
+    datos = await pedir(`/api/estudios/${encodeURIComponent(codigo)}/comparativa`);
+  } catch (error) {
+    destino.innerHTML = `<p class="vv-error" role="alert">${escapar(error.message)}</p>`;
+    return;
+  }
+  if (!datos.disponible) {
+    destino.innerHTML = `<p class="vv-hallazgo-meta">${escapar(datos.motivo)}</p>`;
+    return;
+  }
+  const acuerdo = datos.coinciden_en_region
+    ? `<p class="vv-hallazgo-meta">Los dos coinciden en la región.</p>`
+    : `<p class="vv-nota-alerta" role="alert">Los dos juegos no coinciden en la región de esta placa.</p>`;
+  destino.innerHTML = `
+    ${acuerdo}
+    <div class="vv-comparativa">${datos.respuestas.map(vvColumnaComparativa).join("")}</div>
+    <p class="vv-hallazgo-meta">
+      Las probabilidades son de esta placa. La eficacia medida no: es el resultado de las evaluaciones registradas de cada
+      modelo, y solo se puede comparar donde dice «comparable». En el mapa, las zonas cálidas son las que más empujaron esa
+      salida; ayuda a interpretar la respuesta, no marca dónde está una lesión.
+    </p>`;
+
+  destino.addEventListener("click", (evento) => {
+    const boton = evento.target.closest(".vv-boton-mapa");
+    if (!boton) return;
+    const columna = boton.closest(".vv-comparativa-columna");
+    const figura = columna.querySelector(".vv-mapa");
+    const yaActivo = boton.classList.contains("vv-activo");
+    columna.querySelectorAll(".vv-boton-mapa").forEach((b) => b.classList.remove("vv-activo"));
+    if (yaActivo) { figura.hidden = true; return; }
+    boton.classList.add("vv-activo");
+    const titulo = boton.dataset.titulo;
+    figura.querySelector("figcaption").textContent = `Mapa de calor: ${titulo}`;
+    const img = figura.querySelector("img");
+    img.alt = `Mapa de calor de ${titulo} sobre la radiografía`;
+    img.onerror = () => { figura.querySelector("figcaption").textContent = `No hay mapa para ${titulo}.`; img.removeAttribute("src"); };
+    img.src = `/api/estudios/${encodeURIComponent(codigo)}/mapa?modelo=${encodeURIComponent(boton.dataset.modelo)}` +
+              `&salida=${encodeURIComponent(boton.dataset.salida)}`;
+    figura.hidden = false;
+  });
+}
+
 async function vistaDetalle(codigo) {
   const estudio = await pedir(`/api/estudios/${encodeURIComponent(codigo)}`);
   const opcionesTipo = tiposHallazgo
@@ -264,7 +417,21 @@ async function vistaDetalle(codigo) {
         <p id="vv-motivo-cierre" class="vv-error" role="alert"></p>
       </div>
     </div>
+    <section class="vv-panel">
+      <h2>Comparativa de modelos</h2>
+      <p class="vv-subtitulo">La misma placa, respondida por el modelo nuevo y por los modelos anteriores. No cambia el borrador de este estudio.</p>
+      <div id="vv-comparativa">
+        <button type="button" class="vv-secundario" id="vv-comparar">Comparar los dos modelos</button>
+      </div>
+    </section>
   `;
+
+  document.getElementById("vv-comparar").addEventListener("click", () => {
+    const destino = document.getElementById("vv-comparativa");
+    const limpio = destino.cloneNode(false);   // sin los escuchas de una comparativa anterior
+    destino.replaceWith(limpio);
+    vvCargarComparativa(codigo, limpio);
+  });
 
   document.getElementById("vv-volver").addEventListener("click", () => { location.hash = "#estudios"; });
   const imagen = document.getElementById("vv-imagen");

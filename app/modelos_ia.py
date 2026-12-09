@@ -8,7 +8,11 @@ El preprocesamiento (`preparar_entrada`) es EXACTAMENTE el de entrenamiento
 (`src/preprocessing.py` + `xrv.utils.normalize(img, maxval=255, reshape=True)`), replicado sin
 importar `torchxrayvision` para que arrancar la aplicacion sea liviano; `normalizar_rango_xrv` se
 compara contra la funcion original en los tests cuando la biblioteca esta instalada.
+
+Si esta el archivo del modelo unico (`DEFINICION_UNICO`, spec 010 FR-034), reemplaza a los modelos separados de
+DEFINICIONES y usa su propio preprocesamiento (`preparar_entrada_unico`).
 """
+import threading
 import time
 from dataclasses import dataclass
 from hashlib import sha256
@@ -60,6 +64,32 @@ DEFINICIONES = {
             "cardiomegaly": "cardiomegalia", "interstitial_pattern": "patron_intersticial",
             "mass": "masa_nodulo", "megaesophagus": "megaesofago",
             "pleural_effusion": "efusion_pleural", "pneumothorax": "neumotorax",
+        },
+    },
+}
+
+# Modelo unico con tres salidas (spec 010, FR-034). Si el archivo esta en disco, REEMPLAZA a los tres modelos separados de
+# arriba: una sola red (salidas `region`, `triaje` y `hallazgos`) que se ejecuta una vez por imagen. Si no esta, la
+# aplicacion usa los modelos separados como siempre: volver atras es quitar el archivo. Diferencias con los separados:
+#   - la imagen se prepara con el procesamiento comun `ig1` (el del entrenamiento del modelo unico), no solo CLAHE y 512;
+#   - `hallazgos` tiene seis salidas (orden de src/manifiesto.py::HALLAZGOS); `mass` se calcula y no se propone;
+#   - ninguna probabilidad de triaje ni de hallazgos esta calibrada para el hospital de origen (mismos niveles que antes).
+# El umbral 0,9 de los hallazgos se hereda del modelo anterior: NO se midio con este modelo sobre placas de la UNNE.
+DEFINICION_UNICO = {
+    "ruta": "models/vetvision_unico.onnx",
+    "region": {"nombre": "unico_region", "clases": ["NO_TORAX", "TORAX"]},
+    "triaje": {"nombre": "unico_triaje", "clases": ["SANO", "NO_SANO"],
+               "hallazgo_por_clase": {"SANO": "sin_hallazgos", "NO_SANO": "no_sano"}},
+    "hallazgos": {
+        "nombre": "unico_hallazgos", "umbral": 0.9,
+        "clases": ["cardiomegaly", "alveolar_pattern", "bronchial_pattern", "pleural_effusion", "mass",
+                   "interstitial_pattern"],
+        "informados": ["cardiomegaly", "alveolar_pattern", "bronchial_pattern", "pleural_effusion",
+                       "interstitial_pattern"],
+        "hallazgo_por_clase": {
+            "cardiomegaly": "cardiomegalia", "alveolar_pattern": "patron_alveolar",
+            "bronchial_pattern": "patron_bronquial", "pleural_effusion": "efusion_pleural",
+            "mass": "masa_nodulo", "interstitial_pattern": "patron_intersticial",
         },
     },
 }
@@ -120,6 +150,14 @@ def preparar_entrada(ruta_imagen):
     return entrada[None, :, :, :].astype(np.float32)
 
 
+def preparar_entrada_unico(ruta_imagen):
+    """Imagen -> tensor (1, 1, 512, 512) float32 con el procesamiento del modelo unico (src/imagen_comun.py, `ig1`)."""
+    from src.imagen_comun import leer_jpg454, preparar
+
+    imagen = preparar(leer_jpg454(ruta_imagen), "ig1")
+    return normalizar_rango_xrv(imagen)[None, :, :, :].astype(np.float32)
+
+
 def _softmax(logits):
     logits = logits - np.max(logits)
     exp = np.exp(logits)
@@ -176,27 +214,109 @@ class ModeloOnnxMultietiqueta(ModeloOnnx):
 
     def predecir_hallazgos(self, ruta_imagen):
         """Lista de (clase, probabilidad) de las clases informadas que superan el umbral, de mayor a menor."""
+        return [(c, p) for c, p in self.probabilidades_hallazgos(ruta_imagen) if p >= self.umbral]
+
+    def probabilidades_hallazgos(self, ruta_imagen):
+        """(clase, probabilidad) de TODAS las clases informadas, superen o no el umbral, de mayor a menor."""
         sesion = self._cargar()
         entrada = preparar_entrada(ruta_imagen)
         salida = sesion.run(None, {sesion.get_inputs()[0].name: entrada})[0][0]
         probabilidades = _sigmoide(np.asarray(salida, dtype=np.float64))
-        propuestos = [(c, float(p)) for c, p in zip(self.clases, probabilidades)
-                      if c in self.informados and p >= self.umbral]
-        return sorted(propuestos, key=lambda x: x[1], reverse=True)
+        return sorted(((c, float(p)) for c, p in zip(self.clases, probabilidades) if c in self.informados),
+                      key=lambda x: x[1], reverse=True)
+
+
+class SesionUnica:
+    """El archivo del modelo unico y su ultima inferencia. Las tres cabezas piden la misma imagen una detras de otra:
+    la red corre una sola vez y las otras dos leen el resultado guardado."""
+
+    def __init__(self, ruta):
+        self.ruta = Path(ruta)
+        self.huella = huella_sha256([self.ruta])
+        self._sesion = None
+        self._ultima = (None, None)
+        self._candado = threading.Lock()
+
+    def inferir(self, ruta_imagen):
+        """{nombre de salida: vector de logits} para una imagen."""
+        ruta_imagen = Path(ruta_imagen)
+        dato = ruta_imagen.stat()
+        clave = (str(ruta_imagen), dato.st_mtime_ns, dato.st_size)
+        with self._candado:
+            if self._ultima[0] == clave:
+                return self._ultima[1]
+            if self._sesion is None:
+                import onnxruntime as ort
+
+                self._sesion = ort.InferenceSession(str(self.ruta), providers=["CPUExecutionProvider"])
+            nombres = [s.name for s in self._sesion.get_outputs()]
+            salidas = self._sesion.run(None, {self._sesion.get_inputs()[0].name: preparar_entrada_unico(ruta_imagen)})
+            resultado = {n: np.asarray(v[0], dtype=np.float64) for n, v in zip(nombres, salidas)}
+            self._ultima = (clave, resultado)
+            return resultado
+
+
+class CabezaUnico:
+    """Una salida del modelo unico con la misma interfaz que `ModeloOnnx`. `cabeza`: region, triaje u hallazgos."""
+
+    def __init__(self, sesion, cabeza, nombre, clases, hallazgo_por_clase=None, umbral=0.5, informados=None):
+        self.sesion, self.cabeza = sesion, cabeza
+        self.nombre = nombre
+        self.papel = "region" if cabeza == "region" else "hallazgos"
+        self.ruta, self.huella = sesion.ruta, sesion.huella
+        self.clases = list(clases)
+        self.hallazgo_por_clase = hallazgo_por_clase or {}
+        self.calibrado = cabeza == "region"
+        self.multietiqueta = cabeza == "hallazgos"
+        self.umbral = float(umbral)
+        self.informados = set(informados) if informados is not None else set(self.clases)
+
+    def predecir(self, ruta_imagen):
+        logits = self.sesion.inferir(ruta_imagen)[self.cabeza]
+        if self.cabeza == "triaje":                       # un solo logit: P(no sano)
+            p = float(_sigmoide(logits[0]))
+            probabilidades = np.array([1.0 - p, p])
+        else:
+            probabilidades = _softmax(logits)
+        idx = int(np.argmax(probabilidades))
+        return Prediccion(etiqueta=self.clases[idx], confianza=float(probabilidades[idx]),
+                          probabilidades={c: float(p) for c, p in zip(self.clases, probabilidades)})
+
+    def predecir_hallazgos(self, ruta_imagen):
+        """Lista de (clase, probabilidad) de las clases informadas que superan el umbral, de mayor a menor."""
+        return [(c, p) for c, p in self.probabilidades_hallazgos(ruta_imagen) if p >= self.umbral]
+
+    def probabilidades_hallazgos(self, ruta_imagen):
+        """(clase, probabilidad) de TODAS las clases informadas, superen o no el umbral, de mayor a menor."""
+        probabilidades = _sigmoide(self.sesion.inferir(ruta_imagen)[self.cabeza])
+        return sorted(((c, float(p)) for c, p in zip(self.clases, probabilidades) if c in self.informados),
+                      key=lambda x: x[1], reverse=True)
+
+
+def cabezas_del_unico(ruta, definicion=None):
+    """Las tres cabezas del modelo unico como modelos del registro, sobre una sola sesion compartida."""
+    d = definicion or DEFINICION_UNICO
+    sesion = SesionUnica(ruta)
+    return [CabezaUnico(sesion, cabeza, d[cabeza]["nombre"], d[cabeza]["clases"], d[cabeza].get("hallazgo_por_clase"),
+                        d[cabeza].get("umbral", 0.5), d[cabeza].get("informados"))
+            for cabeza in ("region", "triaje", "hallazgos")]
 
 
 class RegistroModelos:
     """Modelos disponibles por papel, mas el motivo de los que no se pudieron cargar."""
 
-    def __init__(self, modelos, no_disponibles=None):
+    def __init__(self, modelos, no_disponibles=None, anteriores=None):
         self.modelos: List = list(modelos)
         self.no_disponibles: List[dict] = list(no_disponibles or [])
+        # Modelos separados que quedan cargados SOLO para la comparativa cuando el modelo unico esta en uso (FR-035).
+        self.anteriores: List = list(anteriores or [])
 
     def disponibles(self, papel):
         return [m for m in self.modelos if m.papel == papel]
 
     def estado(self):
         filas = [{"nombre": m.nombre, "papel": m.papel, "disponible": True} for m in self.modelos]
+        filas += [{"nombre": m.nombre, "papel": m.papel, "disponible": True, "uso": "comparativa"} for m in self.anteriores]
         filas += [
             {"nombre": d["nombre"], "papel": d["papel"], "disponible": False,
              "motivo": d.get("motivo")}
@@ -224,6 +344,11 @@ class RegistroModelos:
             else:
                 no_disponibles.append(
                     {"nombre": nombre, "papel": d["papel"], "motivo": "archivo_no_encontrado"})
+        ruta_unico = Path(raiz) / DEFINICION_UNICO["ruta"]
+        if ruta_unico.is_file():
+            # El modelo unico es el que responde. Los separados que esten en disco quedan cargados solo para la
+            # comparativa (sus archivos no se tocan); el borrador del estudio sale siempre del modelo unico.
+            return cls(modelos=cabezas_del_unico(ruta_unico), no_disponibles=no_disponibles, anteriores=modelos)
         return cls(modelos=modelos, no_disponibles=no_disponibles)
 
 

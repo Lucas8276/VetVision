@@ -16,6 +16,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app import comparativa as comparativa_modelos
+from app import mapas
 from app.almacen import Almacen
 from app.config import Configuracion
 from app.errores import ErrorApp
@@ -53,7 +55,7 @@ ESTADOS_HTTP = {
     "filtro_invalido": 422, "correccion_sin_cambios": 422, "solicitud_invalida": 422,
     "estudio_no_encontrado": 404, "hallazgo_no_encontrado": 404,
     "hallazgos_pendientes": 409, "informe_vacio": 409, "estudio_cerrado": 409,
-    "modelo_no_disponible": 503,
+    "modelo_no_disponible": 503, "mapa_no_disponible": 404,
 }
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -209,6 +211,27 @@ def crear_app(configuracion: Configuracion, registro: RegistroModelos) -> FastAP
     @app.get("/api/estudios/{codigo}")
     def obtener_estudio(codigo: str):
         return _estudio_publico(almacen.obtener_estudio(codigo), registro)
+
+    @app.get("/api/estudios/{codigo}/comparativa")
+    def comparativa_estudio(codigo: str):
+        """Respuesta del modelo unico y de los modelos separados sobre la misma placa (no cambia el estudio)."""
+        almacen.obtener_estudio(codigo)
+        resultado = comparativa_modelos.comparar(registro, almacen.ruta_imagen(codigo))
+        for respuesta in resultado["respuestas"]:
+            for h in (respuesta["hallazgos"] or {}).get("evaluados", []):
+                h["tipo_etiqueta"] = _etiqueta_de_tipo(h["tipo"])
+        resultado["descargo"] = DESCARGO
+        return resultado
+
+    @app.get("/api/estudios/{codigo}/mapa")
+    def mapa_estudio(codigo: str, modelo: Literal["nuevo", "anterior"] = Query(...), salida: str = Query(...)):
+        """PNG con las zonas de la placa que suman a favor de una salida (`region`, `triaje` o un hallazgo)."""
+        almacen.obtener_estudio(codigo)
+        try:
+            datos = comparativa_modelos.mapa_png(registro, modelo, salida, almacen.ruta_imagen(codigo))
+        except mapas.MapaNoDisponible as error:
+            raise ErrorApp("mapa_no_disponible", f"No hay mapa para esa salida: {error}.")
+        return Response(content=datos, media_type="image/png", headers={"Cache-Control": "no-store"})
 
     @app.get("/api/estudios/{codigo}/imagen")
     def imagen_estudio(codigo: str):
