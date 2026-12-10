@@ -49,6 +49,7 @@ python scripts/medir_confianza.py --manifiestos <carpeta> --modelo-unico <modelo
 python scripts/medir_evidencia_promocion.py --manifiestos <carpeta> --modelo-pt <modelo_42.pt> --modelo-onnx <modelo_42.onnx> --unne-dir <jpgs> --salida <dir>   # evidencia de G5, G7, G8 y G9 (cuaderno colab_unico_04)
 python scripts/medir_triaje_unne.py --manifiestos <carpeta> --modelo-pt <modelo_42.pt> --etiquetas <csv anonimo> --salida <dir>   # triaje de un modelo guardado sobre la UNNE con veredicto (T5, exploratoria)
 python scripts/entrenar_unico.py ... --variante <nombre> [--epocas N] [--variaciones-geometria si]   # exploracion (FR-036): no registra version ni entra en la tabla de decision
+python scripts/entrenar_unico.py ... --candidato e60 --epocas 60   # corrida del protocolo con grupo de semillas propio (FR-037, cuaderno colab_unico_08)
 python scripts/comparar_exploracion.py --base <unico/a_parcial> --exploracion <unico/exploracion> --salida <md>   # exploracion frente a la configuracion promovida (cuaderno colab_unico_06)
 python scripts/verificar_png_unne.py ...                            # revisar los .png de 16 bits antes de subirlos
 python -m src.decision linea-base --db <mlflow.db>                  # linea base de 3 semillas por etapa

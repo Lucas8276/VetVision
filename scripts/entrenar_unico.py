@@ -73,6 +73,8 @@ def _args(argv):
     ap.add_argument("--etiquetas-externas", default="", help="CSV anonimo (stem, grupo, y_nosano) de la UNNE: solo la evaluacion lo lee (T5).")
     ap.add_argument("--variaciones-aspecto", choices=["si", "no"], default="si")
     ap.add_argument("--variaciones-geometria", choices=["si", "no"], default="no", help="Giro, acercamiento y corrimiento leves, iguales para toda placa.")
+    ap.add_argument("--candidato", default="", help="Sufijo del candidato dentro de su alternativa (p. ej. e60: la misma receta con 60 epocas). "
+                    "Es una corrida DEL PROTOCOLO (registra version y entra en la tabla de decision), pero en un grupo de semillas aparte.")
     ap.add_argument("--variante", default="", help="Nombre de una prueba de exploracion (FR-036): la corrida queda aparte, no entra "
                     "en la tabla de decision y no registra version.")
     ap.add_argument("--registrar-modelo", choices=["si", "no"], default="si", help="Registra el ONNX como version retadora (solo corridas terminadas).")
@@ -313,6 +315,8 @@ def datos_del_registro(activas, n_vx):
 def nombre_de_corrida(args):
     """Nombre de la corrida en el registro; una exploracion lleva su variante para no mezclarse con el protocolo."""
     base = args.nombre_corrida or f"unico_{args.alternativa}_{args.cabezas}_{args.receta}"
+    if args.candidato:
+        base = f"{base}_{args.candidato}"
     return f"{base}_x_{args.variante}" if args.variante else base
 
 
@@ -328,15 +332,16 @@ def registrar_version(args, seg, activas, estado, puntaje, out_dir, hash_grupo, 
         onnx_ruta = out_dir / f"modelo_{args.semilla}.onnx"
         exportar_onnx_unico(estado, onnx_ruta, args.cabezas, base=base, n_features=n_feat)
         nombre = f"vetvision-etapa{ETAPA_DE_CABEZA[activas[0]]}" if len(activas) == 1 else "vetvision-unico"
+        # Sin --candidato el hash es el de siempre (las versiones ya registradas no cambian de grupo).
         grupo = hash_grupo(args.cabezas, args.alternativa, args.receta, args.ponderacion, args.variante_imagen, args.procesamiento,
-                           huella_ckpt)
+                           huella_ckpt, *([f"candidato={args.candidato}"] if args.candidato else []))
         corrida = nombre_de_corrida(args)
         etiquetas = {"grupo_semillas": grupo, "puntaje": f"{puntaje:.6f}", "huella_validacion": h["huella_validacion"],
                      "variante_imagen": args.variante_imagen, "procesamiento": args.procesamiento,
                      "alternativa": args.alternativa, "receta": args.receta, "cabezas": args.cabezas,
                      "ponderacion": args.ponderacion if len(activas) > 1 else "no_aplica",
                      "tamano_onnx_bytes": str(sum(f.stat().st_size for f in out_dir.glob(f"modelo_{args.semilla}.onnx*"))),
-                     "corrida_origen": f"{corrida}-s{args.semilla}"}
+                     "corrida_origen": f"{corrida}-s{args.semilla}", **({"candidato": args.candidato} if args.candidato else {})}
         v = registrar(seg.local, nombre, onnx_ruta, etiquetas["corrida_origen"], etiquetas, estado="terminada", humo=args.prueba,
                       destino_db=seg.destino)
         if v is not None:
@@ -463,6 +468,7 @@ def entrenar(args):
                                 "huella_ajuste": h["huella_ajuste"], "huella_validacion": huella_etapa[etapa], "modelo_unico": unico,
                                 **({"regla_decision": regla} if regla else {}),
                                 **({"variante": args.variante} if args.variante else {}),
+                                **({"candidato": args.candidato} if args.candidato else {}),
                                 **({"humo": "si"} if args.prueba else {})}
         seg.iniciar(args.mlflow_dir or (carpeta_por_defecto() if carpeta_por_defecto else str(out_dir / "mlflow")),
                     nombre_de_corrida(args), args.reanudar, etiquetas, params)

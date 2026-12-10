@@ -102,6 +102,9 @@ Estado al 2026-12-06: **código y cuadernos listos y probados con datos sintéti
   El mismo cuaderno mide el triaje del modelo promovido sobre la UNNE con veredicto (`scripts/medir_triaje_unne.py`, exploratoria).
   Resultado (2026-12-09): con 3 semillas, `e30` y `sin_aspecto` superan a la referencia; la mejor época de `e30` fue la última, así que
   `colab_unico_07_mas_epocas` repite con 60 épocas (`e60`, y opcionalmente `e60_sin_aspecto`) en la misma carpeta de exploración.
+- **Candidato con sufijo** (`--candidato e60`, FR-037, `colab_unico_08_promover_e60`): repite una configuración explorada como corrida del
+  protocolo, con su grupo de semillas propio, y el cuaderno `08` entrena, decide, mide la evidencia, corre G1 a G10 y promueve con
+  aprobación humana (con respaldo verificado de la Corrida 4 y del modelo vigente anterior).
 - **Qué no se midió**: nada de lo anterior corrió en Colab real. Falta la corrida de humo del seguimiento, la prueba de fuente,
   la línea base y las alternativas (tareas T006, T033 a T035, T047, T054 y T062 de la spec).
 

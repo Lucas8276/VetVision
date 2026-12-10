@@ -20,7 +20,7 @@ from src.seguimiento import _avisar, valor_seguro
 EXPERIMENTO_MODELOS = "vetvision-modelos"
 MODELOS = ("vetvision-etapa0", "vetvision-etapa1", "vetvision-etapa2", "vetvision-unico")
 ETIQUETAS_DE_VERSION = ("corrida_origen", "huella_validacion", "variante_imagen", "procesamiento", "rol", "promovible",
-                        "grupo_semillas", "puntaje", "alternativa", "receta", "ponderacion", "cabezas", "tamano_onnx_bytes")
+                        "grupo_semillas", "puntaje", "alternativa", "receta", "ponderacion", "cabezas", "tamano_onnx_bytes", "candidato")
 FORMA_ENTRADA = [-1, 1, 512, 512]
 NO_REGISTRABLES = ("fallida", "incompleta")
 
@@ -185,6 +185,17 @@ def _exigir_aprobacion(aprobado_por):
     return persona
 
 
+def _retirar_champion_anterior(cliente, nombre_modelo, nueva_version):
+    """La version que tenia el alias `champion` y lo pierde vuelve a `rol=retador` (no queda dos versiones marcadas como vigentes)."""
+    try:
+        anterior = cliente.get_model_version_by_alias(nombre_modelo, "champion")
+    except Exception:  # noqa: BLE001 - sin champion previo no hay nada que retirar
+        return
+    if str(anterior.version) != str(nueva_version):
+        cliente.set_model_version_tag(nombre_modelo, str(anterior.version), "rol", "retador")
+        cliente.set_model_version_tag(nombre_modelo, str(anterior.version), "reemplazada_por", f"v{nueva_version}")
+
+
 def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a, copiar_pt_a=None, pt=None, motivo="", destino_db=None, onnx=None):
     """Promueve una version a `champion`: copia el ONNX (y el .pt si se da) y mueve el alias en UNA operacion que registra el motivo.
 
@@ -227,6 +238,7 @@ def promover(db, nombre_modelo, version, aprobado_por, promocion, copiar_onnx_a,
                 previo = destino.read_bytes() if destino.exists() else None
                 shutil.copy(origen, destino)
                 copiado.append((destino, previo))
+        _retirar_champion_anterior(cliente, nombre_modelo, v.version)
         cliente.set_registered_model_alias(nombre_modelo, "champion", v.version)
         for k, val in (("rol", "champion"), ("aprobado_por", persona), ("motivo_promocion", valor_seguro(motivo) or "sin motivo")):
             cliente.set_model_version_tag(nombre_modelo, str(v.version), k, val)
@@ -247,6 +259,7 @@ def marcar_champion(db, nombre_modelo, version, aprobado_por, motivo="", destino
     persona = _exigir_aprobacion(aprobado_por)
     cliente, _ = _cliente(db)
     v = cliente.get_model_version(nombre_modelo, str(version))
+    _retirar_champion_anterior(cliente, nombre_modelo, v.version)
     cliente.set_registered_model_alias(nombre_modelo, "champion", v.version)
     for k, val in (("rol", "champion"), ("aprobado_por", persona), ("motivo_promocion", valor_seguro(motivo) or "sin motivo")):
         cliente.set_model_version_tag(nombre_modelo, str(v.version), k, val)

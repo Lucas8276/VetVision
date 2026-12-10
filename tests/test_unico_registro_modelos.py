@@ -192,3 +192,16 @@ def test_el_respaldo_al_lado_de_la_base_alcanza_para_promover_si_la_copia_del_re
     destino = tmp_path / "oficial.onnx"
     assert rm.promover(drive, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), destino) == 1
     assert destino.read_bytes() == f.read_bytes()
+
+
+def test_al_promover_otra_version_la_anterior_deja_de_figurar_como_vigente(tmp_path):
+    db, f = tmp_path / "mlflow.db", _onnx_sintetico(tmp_path / "m.onnx")
+    rm.registrar(db, "vetvision-etapa0", f, "c1")
+    rm.registrar(db, "vetvision-etapa0", f, "c2")
+    rm.promover(db, "vetvision-etapa0", 1, "Revisora Prueba", _ficha(tmp_path, "si"), tmp_path / "oficial1.onnx", motivo="primera")
+    rm.promover(db, "vetvision-etapa0", 2, "Revisora Prueba", _ficha(tmp_path, "si"), tmp_path / "oficial2.onnx", motivo="segunda")
+    cliente, _ = rm._cliente(db)
+    assert int(cliente.get_model_version_by_alias("vetvision-etapa0", "champion").version) == 2
+    v1, v2 = (cliente.get_model_version("vetvision-etapa0", str(n)) for n in (1, 2))
+    assert v2.tags["rol"] == "champion" and v1.tags["rol"] == "retador" and v1.tags["reemplazada_por"] == "v2"
+

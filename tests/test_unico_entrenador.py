@@ -208,3 +208,47 @@ def test_la_tabla_de_decision_no_cuenta_las_exploraciones(tmp_path):
     cand = recolectar(tmp_path / "mlf" / "mlflow.db")["candidatos"]
     assert [c["nombre"] for c in cand] == ["a_parcial_igual"]
     assert all(c["etapas"][e]["n_terminadas"] == 1 for c in cand for e in (0, 1, 2))   # la exploracion no suma una semilla
+
+
+def test_un_candidato_con_sufijo_queda_en_su_propio_grupo_y_en_su_propia_fila(tmp_path):
+    """--candidato e60: corrida del protocolo (registra version y entra en la tabla) pero sin mezclarse con la misma receta sin sufijo."""
+    pytest.importorskip("mlflow")
+    pytest.importorskip("onnx")
+    import argparse
+
+    import mlflow
+
+    from src.decision import recolectar
+
+    carpeta = tmp_path / "man"
+    eu.escribir_cache_de_prueba(carpeta, argparse.Namespace(variante_imagen="jpg454", procesamiento="ig1"))
+    comun = ["--manifiestos", str(carpeta), "--mlflow", "si", "--mlflow-dir", str(tmp_path / "mlf"), "--base", "mini", "--epocas", "1",
+             "--batch", "8", "--cabezas", "0+1+2", "--alternativa", "a", "--receta", "parcial", "--semilla", "42"]
+    assert eu.main([*comun, "--carpeta-resultados", str(tmp_path / "a42")]) == 0
+    assert eu.main([*comun, "--candidato", "e60", "--carpeta-resultados", str(tmp_path / "e42")]) == 0
+    db = tmp_path / "mlf" / "mlflow.db"
+    cand = recolectar(db)["candidatos"]
+    assert [c["nombre"] for c in cand] == ["a_parcial_igual", "a_parcial_igual_e60"]
+    assert all(c["etapas"][e]["n_terminadas"] == 1 for c in cand for e in (0, 1, 2))        # cada fila tiene SU semilla, no la suma
+    assert all(isinstance(c["tamano"], int) and c["tamano"] > 0 for c in cand)
+    mlflow.set_tracking_uri("sqlite:///" + str(db).replace("\\", "/"))
+    mlflow.set_registry_uri("sqlite:///" + str(db).replace("\\", "/"))
+    versiones = mlflow.MlflowClient().search_model_versions("name = 'vetvision-unico'")
+    grupos = {v.tags.get("candidato", ""): v.tags["grupo_semillas"] for v in versiones}
+    assert set(grupos) == {"", "e60"} and grupos[""] != grupos["e60"]                     # el alias de la mediana no mezcla los dos
+    assert {v.tags["corrida_origen"] for v in versiones} == {"unico_a_0+1+2_parcial-s42", "unico_a_0+1+2_parcial_e60-s42"}
+    # lo que busca el cuaderno 08: las corridas de la Etapa 0 con la etiqueta del candidato, con sus parametros y su balanced accuracy
+    cliente = mlflow.MlflowClient()
+    exp = cliente.get_experiment_by_name("vetxray-etapa0")
+    corridas = cliente.search_runs([exp.experiment_id], filter_string="tags.candidato = 'e60'")
+    assert len(corridas) == 1 and corridas[0].data.tags["estado_medicion"] == "terminada"
+    assert corridas[0].data.params["semilla"] == "42" and "val_balanced_acc" in corridas[0].data.metrics
+
+
+def test_el_grupo_de_una_version_sin_candidato_no_cambia():
+    """La huella del grupo de las versiones ya registradas (sin --candidato) tiene que seguir siendo la de siempre."""
+    from src.seguimiento_unico import hash_modelo_unico
+
+    antes = hash_modelo_unico("0+1+2", "a", "parcial", "igual", "jpg454", "ig1", "abc")
+    assert antes == hash_modelo_unico("0+1+2", "a", "parcial", "igual", "jpg454", "ig1", "abc", *[])
+    assert antes != hash_modelo_unico("0+1+2", "a", "parcial", "igual", "jpg454", "ig1", "abc", "candidato=e60")

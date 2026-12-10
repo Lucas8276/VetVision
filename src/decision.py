@@ -227,7 +227,7 @@ def tabla_markdown(resultado, datos):
 
 
 def _tamanos(db):
-    """{(modelo, alternativa, receta, ponderacion): tamano mediano en bytes} de las versiones registradas."""
+    """{(modelo, alternativa, receta, ponderacion, candidato): tamano mediano en bytes} de las versiones registradas (candidato "" si no lleva)."""
     import statistics as st
 
     from src.registro_modelos import MODELOS, _cliente
@@ -239,7 +239,7 @@ def _tamanos(db):
             for v in cliente.search_model_versions(f"name = '{m}'"):
                 t = v.tags
                 if t.get("tamano_onnx_bytes", "").isdigit():
-                    acum.setdefault((m, t.get("alternativa"), t.get("receta"), t.get("ponderacion")), []).append(int(t["tamano_onnx_bytes"]))
+                    acum.setdefault((m, t.get("alternativa"), t.get("receta"), t.get("ponderacion"), t.get("candidato", "")), []).append(int(t["tamano_onnx_bytes"]))
         return {k: int(st.median(v)) for k, v in acum.items()}
     except Exception:  # noqa: BLE001 - sin registro de versiones no hay tamanos: la decision lo trata como "no mejora"
         return {}
@@ -262,14 +262,14 @@ def recolectar(db):
             t = r.data.tags
             if t.get("humo") == "si" or t.get("variante") or t.get("alternativa") not in ("a", "b"):   # exploracion: fuera (FR-036)
                 continue
-            clave = (t["alternativa"], t.get("receta", "?"), t.get("ponderacion", "?"))
+            clave = (t["alternativa"], t.get("receta", "?"), t.get("ponderacion", "?"), t.get("candidato", ""))
             etapa = etapa_de[nombres[r.info.experiment_id]]
             candidatos.setdefault(clave, {}).setdefault(etapa, []).append(r)
     lista = []
-    for (alt, receta, pond), por_etapa in sorted(candidatos.items()):
-        lista.append({"nombre": f"{alt}_{receta}_{pond}", "alternativa": alt,
+    for (alt, receta, pond, cand), por_etapa in sorted(candidatos.items()):
+        lista.append({"nombre": f"{alt}_{receta}_{pond}" + (f"_{cand}" if cand else ""), "alternativa": alt,
                       "etapas": {e: estadisticas(rs, METRICA_POR_ETAPA[e]) for e, rs in sorted(por_etapa.items())},
-                      "tamano": tam.get(("vetvision-unico", alt, receta, pond))})
+                      "tamano": tam.get(("vetvision-unico", alt, receta, pond, cand))})
     return {"base": base, "tamano_c": tam_c, "candidatos": lista}
 
 

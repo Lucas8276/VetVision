@@ -24,6 +24,7 @@ python scripts/entrenar_unico.py
     --variaciones-aspecto {si,no}  # defecto si: variaciones de aspecto iguales para toda placa (D8)
     --variaciones-geometria {si,no}  # defecto no: giro, acercamiento y corrimiento leves, iguales para toda placa (solo exploracion, FR-036)
     --variante <nombre>            # exploracion (FR-036): grupo de semillas propio, sin version registrada y fuera de la tabla de decision
+    --candidato <sufijo>           # corrida del protocolo con grupo de semillas propio (FR-037): registra version y entra en la tabla (fila a_<receta>_<pond>_<sufijo>)
     --etiquetas-externas <csv>     # veredictos anonimos de la UNNE (stem, grupo, y_nosano): SOLO la evaluacion los lee (T5, FR-027)
     --registrar-modelo {si,no}     # defecto si: exporta el ONNX y lo registra como version retadora si la corrida termino y no es de humo
     --batch N  --lr X  --backbone-lr-factor X   # defectos: 16, el de la receta (completa 1e-4, parcial 1e-3), 0.1
