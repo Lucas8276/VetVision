@@ -64,7 +64,9 @@ a:hover { color: var(--vv-acento); }
   gap: 16px;
   min-height: 64px;
   padding: 0 clamp(16px, 4vw, 48px);
-  background: var(--vv-bg-barra);
+  background: rgba(4, 20, 26, .82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--vv-borde);
   flex-wrap: wrap;
 }
@@ -72,25 +74,57 @@ a:hover { color: var(--vv-acento); }
 .vv-marca {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
+  padding: 8px 0;
+  color: var(--vv-texto);
+  text-decoration: none;
   font-family: var(--vv-fuente-titulo);
-  font-weight: 600;
-  font-size: 16px;
-  padding: 10px 0;
 }
 
+.vv-marca:hover { color: var(--vv-texto); }
+
 .vv-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: linear-gradient(135deg, var(--vv-acento), var(--vv-acento-2));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--vv-tinta-sobre-acento);
-  font-weight: 700;
+  width: 40px;
+  height: 40px;
   flex: 0 0 auto;
+  border-radius: 50%;
+  display: block;
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, .25), 0 0 16px rgba(0, 240, 255, .18);
+  transition: transform .4s cubic-bezier(.2, .7, .2, 1), box-shadow .3s ease;
 }
+
+.vv-marca:hover .vv-logo,
+.vv-marca:focus-visible .vv-logo {
+  transform: rotate(-8deg) scale(1.08);
+  box-shadow: 0 0 0 1px rgba(0, 240, 255, .55), 0 0 24px rgba(0, 240, 255, .4);
+}
+
+.vv-marca-texto { display: flex; flex-direction: column; line-height: 1; }
+.vv-marca-nombre { font-weight: 700; font-size: 18px; letter-spacing: .02em; }
+.vv-marca-nombre span { color: #00f0ff; }
+.vv-marca-lema {
+  margin-top: 4px;
+  font: 500 9.5px/1 var(--vv-fuente-mono);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--vv-texto-2);
+}
+
+/* ---------------------------------------------------------------- fondo interactivo (fondo.js) */
+
+#vv-fondo {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 85% 0%, rgba(15, 74, 72, .35), transparent 65%),
+    radial-gradient(700px 480px at 0% 100%, rgba(56, 189, 248, .07), transparent 60%);
+}
+
+.vv-descargo, .vv-contenido { position: relative; z-index: 1; }
 
 .vv-nav { display: flex; gap: 4px; height: 64px; }
 
@@ -105,6 +139,8 @@ a:hover { color: var(--vv-acento); }
   border-bottom: 2px solid transparent;
 }
 
+.vv-nav a { transition: color .2s ease, border-color .2s ease; }
+.vv-nav a:hover { color: var(--vv-texto); }
 .vv-nav a[aria-current="page"] { color: var(--vv-texto); border-bottom-color: var(--vv-acento); }
 
 /* Descargo global: fijo bajo la barra superior, siempre visible, nunca texto chico perdido. */
@@ -116,7 +152,7 @@ a:hover { color: var(--vv-acento); }
   align-items: center;
   gap: 14px;
   padding: 12px clamp(16px, 4vw, 48px);
-  background: #1c1708;
+  background: rgba(28, 23, 8, .92);
   border-bottom: 1px solid rgba(251, 191, 36, .4);
   color: var(--vv-texto);
   font-size: 14.5px;
@@ -135,7 +171,9 @@ a:hover { color: var(--vv-acento); }
 /* ---------------------------------------------------------------- bloques */
 
 .vv-panel {
-  background: var(--vv-superficie);
+  background: rgba(10, 18, 32, .86);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
   border: 1px solid var(--vv-borde);
   border-radius: var(--vv-radio);
   padding: 20px;
@@ -154,11 +192,13 @@ a:hover { color: var(--vv-acento); }
   padding: 40px 20px;
   text-align: center;
   cursor: pointer;
-  background: var(--vv-superficie);
+  background: rgba(10, 18, 32, .78);
+  transition: border-color .2s ease, background .2s ease, box-shadow .2s ease;
 }
 
 .vv-zona-carga:focus-visible { outline: 2px solid var(--vv-acento-2); outline-offset: 3px; }
-.vv-zona-carga.vv-arrastrando { border-color: var(--vv-acento); background: rgba(45, 212, 191, .07); }
+.vv-zona-carga:hover { border-color: var(--vv-acento); box-shadow: 0 0 0 4px rgba(45, 212, 191, .08); }
+.vv-zona-carga.vv-arrastrando { border-color: var(--vv-acento); background: rgba(45, 212, 191, .10); }
 
 .vv-campo { margin-bottom: 16px; }
 .vv-campo label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 14px; }
@@ -321,7 +361,7 @@ button.vv-peligro:hover:not(:disabled) { background: rgba(248, 113, 113, .1); }
   flex-wrap: wrap;
   align-items: center;
   padding: 12px;
-  background: var(--vv-superficie);
+  background: rgba(10, 18, 32, .86);
   border: 1px solid var(--vv-borde);
   border-radius: var(--vv-radio);
 }
@@ -334,7 +374,7 @@ button.vv-peligro:hover:not(:disabled) { background: rgba(248, 113, 113, .1); }
 .vv-grupo-filtro button { min-height: 36px; padding: 0 12px; font-size: 13.5px; background: transparent; color: var(--vv-texto-2); border: none; }
 .vv-grupo-filtro button.vv-activo { background: rgba(56, 189, 248, .16); color: var(--vv-texto); }
 
-.vv-tabla-contenedor { border: 1px solid var(--vv-borde); border-radius: var(--vv-radio); overflow-x: auto; background: var(--vv-superficie); }
+.vv-tabla-contenedor { border: 1px solid var(--vv-borde); border-radius: var(--vv-radio); overflow-x: auto; background: rgba(10, 18, 32, .9); }
 .vv-tabla { width: 100%; border-collapse: collapse; min-width: 640px; }
 .vv-tabla th, .vv-tabla td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--vv-borde); }
 .vv-tabla th { color: var(--vv-texto-2); font-weight: 600; font-size: 12.5px; text-transform: uppercase; letter-spacing: .5px; font-family: var(--vv-fuente-mono); }

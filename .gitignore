@@ -47,3 +47,16 @@ manifiestos/
 cache_imagenes/
 salida_prueba/
 salida_png/
+
+# Despliegue (docs/DESPLIEGUE-AWS.md): nunca versionar el estado de Terraform ni los secretos del servidor.
+deploy/.env
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate
+deploy/terraform/*.tfstate.*
+deploy/terraform/terraform.tfvars
+deploy/terraform/*.auto.tfvars
+deploy/terraform/crash.log
+
+# Excepcion acotada: los iconos y logos de la marca (no son datos) viven en app/static/marca/ y deben versionarse.
+!app/static/marca/
+!app/static/marca/*.png

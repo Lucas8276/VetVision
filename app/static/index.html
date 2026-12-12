@@ -4,16 +4,26 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>VetVision AI</title>
+<meta name="theme-color" content="#04141a" />
+<link rel="icon" type="image/svg+xml" href="/static/marca/favicon.svg" />
+<link rel="icon" type="image/png" sizes="32x32" href="/static/marca/favicon-32.png" />
+<link rel="icon" type="image/png" sizes="16x16" href="/static/marca/favicon-16.png" />
+<link rel="shortcut icon" href="/static/marca/favicon.ico" />
+<link rel="apple-touch-icon" sizes="180x180" href="/static/marca/apple-touch-icon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/static/estilos.css" />
 </head>
 <body>
+<canvas id="vv-fondo" aria-hidden="true"></canvas>
 <header class="vv-header">
-  <div class="vv-marca">
-    <span class="vv-logo" aria-hidden="true">V</span>
-    <span>VetVision <strong>AI</strong></span>
-  </div>
+  <a class="vv-marca" href="/#estudios" aria-label="VetVision AI, ir al listado de estudios">
+    <img class="vv-logo" src="/static/marca/logo-mark.svg" alt="" width="40" height="40" />
+    <span class="vv-marca-texto">
+      <span class="vv-marca-nombre">VET<span>VISION</span></span>
+      <span class="vv-marca-lema">AI Diagnostics</span>
+    </span>
+  </a>
   <nav class="vv-nav" aria-label="Secciones">
     <a href="#estudios" data-vista="estudios">Estudios</a>
     <a href="#nuevo" data-vista="nuevo">Nuevo estudio</a>
@@ -31,6 +41,7 @@
   <p>Cargando…</p>
 </main>
 
+<script src="/static/fondo.js"></script>
 <script src="/static/app.js"></script>
 </body>
 </html>
