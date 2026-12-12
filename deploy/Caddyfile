@@ -1,0 +1,19 @@
+# Proxy inverso con HTTPS automatico (Let's Encrypt) y contraseña delante de TODA la aplicacion.
+# Variables (se leen de deploy/.env, ver .env.example):
+#   VETVISION_DOMINIO     app.vetvision.com.ar   (o ":80" para probar por IP, sin HTTPS)
+#   VETVISION_USUARIO     usuario de acceso
+#   VETVISION_CLAVE_HASH  hash bcrypt de la contraseña (caddy hash-password), NUNCA la contraseña en texto plano
+{$VETVISION_DOMINIO} {
+	encode gzip
+
+	basic_auth {
+		{$VETVISION_USUARIO} {$VETVISION_CLAVE_HASH}
+	}
+
+	# Las radiografias pesan: acepta el limite de la app (25 MB) con margen.
+	request_body {
+		max_size 30MB
+	}
+
+	reverse_proxy app:8000
+}

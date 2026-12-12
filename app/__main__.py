@@ -1,8 +1,12 @@
 """`python -m app` levanta el MVP en http://127.0.0.1:8000 (solo local), con un solo comando.
 
+Para desplegarlo (contenedor, servidor) se cambia la interfaz y el puerto con VETVISION_HOST y VETVISION_PORT;
+ver docs/DESPLIEGUE-AWS.md. Sin esas variables sigue escuchando solo en esta maquina.
+
 Ver specs/004-mvp-web/quickstart.md para los pasos de instalacion y prueba manual.
 """
 import logging
+import os
 
 import uvicorn
 
@@ -21,8 +25,10 @@ def main():
                 "modelo_no_disponible nombre=%s motivo=%s: la aplicación sigue funcionando",
                 fila["nombre"], fila.get("motivo"))
     app = crear_app(configuracion, registro)
-    print("VetVision AI - MVP en http://127.0.0.1:8000 (Ctrl+C para detener)")
-    uvicorn.run(app, host="127.0.0.1", port=8000, log_level="info")
+    host = os.environ.get("VETVISION_HOST", "127.0.0.1")
+    puerto = int(os.environ.get("VETVISION_PORT", "8000"))
+    print(f"VetVision AI - MVP en http://{host}:{puerto} (Ctrl+C para detener)")
+    uvicorn.run(app, host=host, port=puerto, log_level="info")
 
 
 if __name__ == "__main__":
