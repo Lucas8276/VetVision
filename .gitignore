@@ -60,3 +60,7 @@ deploy/terraform/crash.log
 # Excepcion acotada: los iconos y logos de la marca (no son datos) viven en app/static/marca/ y deben versionarse.
 !app/static/marca/
 !app/static/marca/*.png
+
+# Material de otros trabajos que aparece suelto en la raiz (revision del PIF, skills): no pertenece al repositorio.
+/*.zip
+/Harness de Revisi*
