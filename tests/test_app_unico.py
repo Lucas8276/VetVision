@@ -203,8 +203,8 @@ def test_la_comparativa_muestra_las_dos_respuestas_sobre_la_misma_placa(tmp_path
     c = cliente.get(f"/api/estudios/{estudio['codigo']}/comparativa").json()
     assert c["disponible"] is True and [r["id"] for r in c["respuestas"]] == ["nuevo", "anterior"]
     nuevo, anterior = c["respuestas"]
-    assert nuevo["referencia"]["region"]["valor"] == pytest.approx(0.9109) and anterior["referencia"]["region"]["n"] == 1385
-    assert nuevo["region"]["umbral"] == 0.5 and 0.0 <= nuevo["region"]["p_torax"] <= 1.0
+    assert nuevo["referencia"]["region"]["valor"] == pytest.approx(0.9164) and anterior["referencia"]["region"]["n"] == 1385
+    assert nuevo["region"]["umbral"] == 0.8 and 0.0 <= nuevo["region"]["p_torax"] <= 1.0
     # Los separados se exportaron del mismo modelo, pero cada juego prepara la placa a su manera: las dos respuestas existen.
     assert anterior["region"]["modelo"] == "etapa0_region" and isinstance(c["coinciden_en_region"], bool)
     for r in c["respuestas"]:
@@ -225,3 +225,16 @@ def test_la_comparativa_muestra_las_dos_respuestas_sobre_la_misma_placa(tmp_path
     r = cliente.get(f"/api/estudios/{estudio['codigo']}/mapa", params={"modelo": "nuevo", "salida": "mass_no_existe"})
     assert r.status_code == 404
     assert cliente.get("/api/estudios/EST-NOEXISTE/comparativa").status_code == 404
+
+
+def test_la_puerta_de_region_exige_08_de_probabilidad_de_torax():
+    """Con el corte en 0,8 una probabilidad intermedia (como la de una foto ajena) no se declara TORAX."""
+    from app.modelos_ia import UMBRAL_TORAX, decidir_region
+
+    clases = ["NO_TORAX", "TORAX"]
+    assert UMBRAL_TORAX == 0.8
+    assert decidir_region(clases, [0.27, 0.73])[0] == "NO_TORAX"          # la flor: 0,73 ya no pasa
+    assert decidir_region(clases, [0.27, 0.73])[1] == pytest.approx(0.27)  # confianza baja, no una falsa seguridad
+    assert decidir_region(clases, [0.20, 0.80]) == ("TORAX", pytest.approx(0.80))
+    assert decidir_region(clases, [0.01, 0.99]) == ("TORAX", pytest.approx(0.99))
+    assert decidir_region(clases, [0.999, 0.001])[0] == "NO_TORAX"

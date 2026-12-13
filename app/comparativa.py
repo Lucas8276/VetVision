@@ -10,21 +10,22 @@ cifras no se pueden comparar entre si.
 import time
 
 from app import mapas
-from app.modelos_ia import CabezaUnico, nivel_de_confianza, preparar_entrada, preparar_entrada_unico
+from app.modelos_ia import (UMBRAL_TORAX, CabezaUnico, nivel_de_confianza, preparar_entrada,
+                           preparar_entrada_unico)
 
 REFERENCIAS = {
     "nuevo": {
-        "descripcion": "Una sola red con tres salidas (DenseNet-121, receta parcial, semilla 42). Vigente en el registro desde el 2026-12-09.",
-        "region": {"metrica": "balanced accuracy", "valor": 0.9109, "n": 1385, "comparable": True,
+        "descripcion": "Una sola red con tres salidas (DenseNet-121, receta parcial, 60 épocas, semilla 44). Vigente en el registro desde el 2026-12-10.",
+        "region": {"metrica": "balanced accuracy", "valor": 0.9164, "n": 1385, "comparable": True,
                    "sobre": "placas de perro de la UNNE, sin pacientes compartidos con el entrenamiento",
-                   "ademas": "Acepta como tórax el 99,6 % y el 100 % de las placas de otros dos equipos (VetXRay, n = 939 y 338)."},
-        "triaje": {"metrica": "AUC", "valor": 0.7891, "desvio": 0.0016, "n": 1277, "comparable": False,
+                   "ademas": "Acepta como tórax el 99,1 % y el 99,7 % de las placas de otros dos equipos (VetXRay, n = 939 y 338)."},
+        "triaje": {"metrica": "AUC", "valor": 0.8103, "desvio": 0.0046, "n": 1277, "comparable": False,
                    "sobre": "placas de perro de VetXRay; media de 3 semillas"},
-        "hallazgos": {"metrica": "AUC media de los 5 hallazgos", "valor": 0.7725, "desvio": 0.0049, "n": 1277, "comparable": False,
-                      "sobre": "placas de perro de VetXRay; media de 3 semillas",
-                      "por_clase": {"pleural_effusion": 0.9005, "alveolar_pattern": 0.7707, "interstitial_pattern": 0.7609,
-                                    "cardiomegaly": 0.7271, "bronchial_pattern": 0.7033}},
-        "fuente": "specs/010-modelo-unico-tres-salidas (cuadernos 03 y 04, registro de MLflow)",
+        "hallazgos": {"metrica": "AUC media de los 5 hallazgos", "valor": 0.7921, "desvio": 0.0050, "n": 1277, "comparable": False,
+                      "sobre": "placas de perro de VetXRay; media de 3 semillas (el detalle por clase es de la semilla promovida, la 44)",
+                      "por_clase": {"pleural_effusion": 0.9240, "alveolar_pattern": 0.8246, "interstitial_pattern": 0.7569,
+                                    "cardiomegaly": 0.7396, "bronchial_pattern": 0.7069}},
+        "fuente": "specs/010-modelo-unico-tres-salidas (cuadernos 08 y 09, registro de MLflow)",
     },
     "anterior": {
         "descripcion": "Tres redes separadas, una por etapa. La de región es la Corrida 4, el modelo oficial hasta el 2026-12-09.",
@@ -68,7 +69,7 @@ def _respuesta(identificador, modelos, ruta_imagen):
     else:
         p = region.predecir(ruta_imagen)
         fila["region"] = {"modelo": region.nombre, "etiqueta": p.etiqueta, "confianza": p.confianza,
-                          "nivel": nivel_de_confianza(p.confianza), "p_torax": p.probabilidades.get("TORAX"), "umbral": 0.5}
+                          "nivel": nivel_de_confianza(p.confianza), "p_torax": p.probabilidades.get("TORAX"), "umbral": UMBRAL_TORAX}
         if p.etiqueta != "TORAX":
             fila["motivo_sin_hallazgos"] = "Su puerta de región no la tomó como tórax: no evalúa triaje ni hallazgos."
     if fila["motivo_sin_hallazgos"] is None:

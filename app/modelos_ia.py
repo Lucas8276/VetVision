@@ -120,6 +120,21 @@ def nivel_hallazgo_sin_calibrar(probabilidad):
     return "media" if probabilidad >= UMBRAL_MEDIA else "baja"
 
 
+# Puerta de region: se declara TORAX solo si P(TORAX) llega a este valor; por debajo es NO_TORAX. Con el corte
+# natural de 0,5 el modelo unico acepto como torax una foto de una flor con P = 0,73 (2026-12-13).
+UMBRAL_TORAX = 0.8
+
+
+def decidir_region(clases, probabilidades, umbral_torax=UMBRAL_TORAX):
+    """(etiqueta, confianza) de la puerta de region con el corte `umbral_torax` sobre P(TORAX).
+    La confianza es la probabilidad de la etiqueta elegida, de modo que un NO_TORAX por debajo del corte muestra
+    una confianza baja (1 - P(TORAX)) y no una seguridad que el modelo no tiene."""
+    p_torax = float(probabilidades[list(clases).index("TORAX")])
+    if p_torax >= umbral_torax:
+        return "TORAX", p_torax
+    return "NO_TORAX", 1.0 - p_torax
+
+
 @dataclass
 class Prediccion:
     etiqueta: str
@@ -189,10 +204,14 @@ class ModeloOnnx:
         entrada = preparar_entrada(ruta_imagen)
         salida = sesion.run(None, {sesion.get_inputs()[0].name: entrada})[0][0]
         probabilidades = _softmax(salida)
-        idx = int(np.argmax(probabilidades))
+        if self.papel == "region" and "TORAX" in self.clases:
+            etiqueta, confianza = decidir_region(self.clases, probabilidades)
+        else:
+            idx = int(np.argmax(probabilidades))
+            etiqueta, confianza = self.clases[idx], float(probabilidades[idx])
         return Prediccion(
-            etiqueta=self.clases[idx],
-            confianza=float(probabilidades[idx]),
+            etiqueta=etiqueta,
+            confianza=confianza,
             probabilidades={c: float(p) for c, p in zip(self.clases, probabilidades)},
         )
 
@@ -278,8 +297,12 @@ class CabezaUnico:
             probabilidades = np.array([1.0 - p, p])
         else:
             probabilidades = _softmax(logits)
-        idx = int(np.argmax(probabilidades))
-        return Prediccion(etiqueta=self.clases[idx], confianza=float(probabilidades[idx]),
+        if self.cabeza == "region" and "TORAX" in self.clases:
+            etiqueta, confianza = decidir_region(self.clases, probabilidades)
+        else:
+            idx = int(np.argmax(probabilidades))
+            etiqueta, confianza = self.clases[idx], float(probabilidades[idx])
+        return Prediccion(etiqueta=etiqueta, confianza=confianza,
                           probabilidades={c: float(p) for c, p in zip(self.clases, probabilidades)})
 
     def predecir_hallazgos(self, ruta_imagen):
