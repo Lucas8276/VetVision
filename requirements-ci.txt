@@ -2,6 +2,7 @@
 # para que sus versiones coincidan).
 torchxrayvision
 opencv-python-headless
+albumentations
 numpy
 Pillow
 pylibjpeg
