@@ -124,13 +124,13 @@ Los tres tienen test de regresión. Más contexto en [ENTRENAMIENTOS.md](ENTRENA
 | MLflow | 3.16 | Seguimiento de hiperparámetros y métricas por época |
 | Pillow + pylibjpeg | 12.3 / 2.1 | Solo en la extracción: decodificar `.hq` (JPEG-Lossless) y guardar PNG de 16 bits |
 | ONNX | 1.22 | Exportación del modelo a formato portable |
-| Flask | 3.1 | Servidor local de la demo (`server.py`) |
 | pytest | | 61 tests automáticos |
 | spec-kit | | Flujo de desarrollo guiado por especificaciones (ver más abajo) |
 
 **Declaradas en `requirements.txt` pero sin uso todavía** (no atribuirlas en la presentación):
-`albumentations` (no hay aumentación de datos), `pandas`, `dvc` (está inicializado pero sin remoto
-configurado, no versiona nada) y `onnxruntime` (el código no lo importa).
+`pandas` y `dvc` (está inicializado pero sin remoto configurado, no versiona nada). `albumentations`
+pasó a usarse el 2026-11-18 (`src/dataset.py::construir_augmentacion_entrenamiento`, `--augmentar`
+en `src/train.py`) y `onnxruntime` lo usa `app/` (MVP web) desde el commit `db25e43`.
 
 ## Cómo correrlo
 
@@ -162,23 +162,26 @@ mlflow ui                                        # gráficos por época en local
 El entrenamiento deja `models/etapa0_region.pt` (mejor época) y `models/etapa0_region_val_indices.json`
 (qué imágenes quedaron fuera del entrenamiento). Sin `--unfreeze-layers` el backbone queda 100 % congelado.
 
-### Demo web
+### MVP web
 
-Sube una radiografía y muestra TÓRAX / NO TÓRAX con el porcentaje de confianza, usando el modelo real.
-Necesita **dos terminales** (con el entorno activado):
+Carga una radiografía, corre la puerta de región y el modelo de hallazgos (si existe), y deja
+validar, corregir o descartar cada hallazgo hasta cerrar el informe. Un solo comando (con el
+entorno activado):
 
 ```bash
-# Terminal 1: el modelo (dejarla abierta; tarda ~20 s en estar lista)
-python server.py
-
-# Terminal 2: la página
-python -m http.server 8000
+python -m app
 ```
 
-Después abrir `http://127.0.0.1:8000/VetVision%20Demo.dc.html`.
+Abre `http://127.0.0.1:8000/`. Pasos de uso y detalle en [specs/004-mvp-web/quickstart.md](specs/004-mvp-web/quickstart.md).
 
-> El checkpoint `models/etapa0_region.pt` **no se versiona** (`models/` está en `.gitignore`): se comparte
-> por fuera del repositorio y debe colocarse en esa ruta. La demo no necesita el dataset.
+> El checkpoint `models/etapa0_region.onnx` **no se versiona** (`models/` está en `.gitignore`): se
+> comparte por fuera del repositorio y debe colocarse en esa ruta. Si no está, la aplicación arranca
+> igual y lo avisa; la carga de estudios responde con un error claro hasta que el archivo esté
+> presente. El MVP no necesita el dataset: la base y las imágenes cargadas se guardan en `data/app/`
+> (también gitignorado).
+>
+> La demo anterior de una sola pantalla (`server.py`, `VetVision Demo.dc.html`) quedó reemplazada por
+> este MVP y se retiró del repositorio (2026-11-17).
 
 ## Estructura del repositorio
 
@@ -193,8 +196,6 @@ Después abrir `http://127.0.0.1:8000/VetVision%20Demo.dc.html`.
 │   ├── evaluate.py         #   exactitud balanceada sobre el conjunto de validación fijo
 │   └── export_onnx.py      #   exportación a ONNX
 ├── limpiar_datos_fcr.py    # extracción y clasificación de los archivos del equipo de rayos X
-├── server.py               # servidor local de la demo
-├── VetVision Demo.dc.html  # página de la demo (+ support.js, su runtime)
 ├── harness/                # verificación automática: contratos, guardia de datos, tests
 ├── tests/                  # 61 tests automáticos
 ├── specs/                  # especificaciones (ver más abajo)

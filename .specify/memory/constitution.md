@@ -1,20 +1,19 @@
 <!--
-Informe de impacto de la sincronización
-- Cambio de versión: 1.0.0 → 1.0.1 (PATCH: traducción al español, sin cambios de reglas;
-  se corrige además la mención de ONNX de opset 17 a 18, para coincidir con
-  specs/model-tensor.spec.yaml y con la exportación real)
-- Principios vigentes (sin cambios):
-  1. Spec primero (INNEGOCIABLE)
-  2. Specs basados en datos reales
-  3. Pruebas primero para los parsers (INNEGOCIABLE)
-  4. Protección de datos de pacientes
-  5. Simplicidad / sin etapas especulativas
-- Secciones: Restricciones adicionales (stack/entorno), Flujo de desarrollo
-  (pipeline SDD, restricción de calendario, convenciones de commits), Gobernanza
-- Elementos diferidos: ninguno
-- Plantillas que requieren seguimiento: las plantillas de .specify/templates/ también se
-  tradujeron al español; los marcadores técnicos ([NEEDS CLARIFICATION], FR-, SC-, P1,
-  [P], [US1], CHK) se conservan en inglés porque los skills y los specs existentes los usan
+Informe de impacto de la sincronización (material de revisión temporal; se elimina al versionar)
+- Cambio de versión: 1.0.1 → 1.1.0 (MINOR: se amplía materialmente el Principio V; los
+  demás principios no cambian)
+- Principios modificados: V. Simplicidad / sin etapas especulativas (el título no cambia).
+  Antes: prohibía construir las Etapas 1 y 2 hasta contar con la anotación clínica. Ahora:
+  el principio se aplica a lo que NO tiene datos anotados disponibles; se permite construir
+  sobre datos anotados que existan (hoy VetXRay) con cuatro condiciones, y la Justificación
+  ya no menciona las fechas del 2026-10-19 y 2026-11-18 (los plazos vigentes están en
+  docs/MEMORIA.md)
+- Principios sin cambios: I, II, III, IV
+- Secciones agregadas: ninguna. Secciones eliminadas: ninguna
+- Secciones sin cambios: Restricciones adicionales, Flujo de desarrollo, Gobernanza
+- Pendientes de seguimiento: el apartado «Flujo de desarrollo» todavía cita la fecha límite
+  del 2026-11-18 (no se tocó por pedido explícito; conviene actualizarla en otra enmienda)
+- Origen: specs/010-modelo-unico-tres-salidas (aclaración del 2026-12-05)
 -->
 
 # Constitution de VetVision AI
@@ -75,17 +74,27 @@ preferencia de estilo, y el equipo (Stiven + Lucas) está obligado por esa relac
 independientemente del encuadre académico o comercial del proyecto.
 
 ### V. Simplicidad / sin etapas especulativas
-No se construye código, modelos ni clases de dataset de la Etapa 1 (triaje) o la Etapa 2
-(diagnóstico) antes de contar con la anotación clínica de la que dependen
-(`specs/ground-truth-annotation.spec.yaml` marca ambas con `requiere_anotacion_manual:
-true`). La Etapa 2 DEBE inicializarse a partir de los pesos ajustados de la Etapa 1 cuando
-llegue a construirse: no se debe preparar de antemano ningún camino de entrenamiento
-independiente "por las dudas". Solo se construye lo que sustentan los datos disponibles y
-anotados hoy.
-**Justificación**: responde a la restricción real del PFG: la anotación sigue pendiente, el
-equipo tuvo disponibilidad reducida hasta el 2026-10-19 y la fecha límite final es el
-2026-11-18; el andamiaje especulativo para etapas sin anotar consume tiempo que el equipo
-no tiene.
+Este principio se aplica a lo que NO tiene datos anotados disponibles. No se construye
+código, modelos ni clases de dataset de la Etapa 1 (triaje) o la Etapa 2 (diagnóstico)
+sobre datos sin anotar (`specs/ground-truth-annotation.spec.yaml` marca ambas con
+`requiere_anotacion_manual: true`), ni se prepara de antemano ningún camino de
+entrenamiento "por las dudas". Sí se pueden construir esas etapas sobre datos anotados que
+existan (hoy, VetXRay: 9.882 placas de tórax de perros y gatos anotadas por radiólogos,
+CC BY 4.0), siempre que se cumplan las cuatro condiciones siguientes:
+1. Se evalúan contra la línea base de los modelos actuales, con 3 semillas y partición por
+   paciente.
+2. La spec incluye la opción de no adoptar nada (mantener lo vigente) como resultado
+   válido.
+3. Las etiquetas de la UNNE sin anotación clínica suficiente (hoy, 98 pacientes con
+   veredicto) no se usan para entrenar: quedan como prueba externa.
+4. Solo se construye lo que sustentan los datos disponibles y anotados hoy.
+La Etapa 2 DEBE inicializarse a partir de los pesos ajustados de la Etapa 1, salvo que una
+spec con mediciones justifique un modelo de base compartida (alternativa «a» de
+`specs/010-modelo-unico-tres-salidas`).
+**Justificación**: el andamiaje especulativo para etapas sin anotar consume tiempo que el
+equipo no tiene. Antes, la anotación faltaba por completo; hoy existe para una parte de los
+datos, y el principio sigue evitando construir sobre lo que no la tiene. Los plazos
+vigentes del proyecto están en `docs/MEMORIA.md`.
 
 ## Restricciones adicionales
 
@@ -141,4 +150,4 @@ como guía de desarrollo del día a día (comandos, mapa de arquitectura, proble
 conocidos): este documento es para los principios de gobierno, no para el detalle
 operativo.
 
-**Versión**: 1.0.1 | **Ratificada**: 2026-09-28 | **Última enmienda**: 2026-11-04
+**Versión**: 1.1.0 | **Ratificada**: 2026-09-28 | **Última enmienda**: 2026-12-06

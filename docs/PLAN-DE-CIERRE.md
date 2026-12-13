@@ -9,7 +9,7 @@
 | Corte | Fecha | Qué tiene que existir |
 |---|---|---|
 | Entrega | miércoles 2026-11-25 | Documento del proyecto completo y MVP funcionando de punta a punta |
-| Cierre | sábado 2026-12-12 | Correcciones incorporadas, repositorio congelado y defensa ensayada |
+| Cierre | domingo 2026-12-13 | Correcciones incorporadas, repositorio congelado y defensa ensayada. Si no está todo listo, no se presenta y la fecha se extiende (decisión del 2026-12-02; antes figuraba el 12/12) |
 
 "Documento completo" significa: ningún capítulo en estado de plantilla, ningún `[A completar]`, y los
 `[PENDIENTE]` que queden dependen de terceros y llevan su motivo escrito.
@@ -42,7 +42,7 @@ entrenarla ni para medirla).
 | Lun 23 | Revisión humana de todas las secciones | Correcciones |
 | Mar 24 | Verificación de entrega y exportación | Congelamiento, pull requests y ensayo |
 
-Del 26/11 al 12/12: correcciones, experimentos comparativos del modelo, ampliación del harness y
+Del 26/11 al 13/12: correcciones, experimentos comparativos del modelo, ampliación del harness y
 ensayo de la defensa.
 
 ## Reglas de trabajo

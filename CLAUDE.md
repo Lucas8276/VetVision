@@ -32,8 +32,30 @@ mlflow ui                                       # view training runs at localhos
 # Harness de verificacion (spec 003): contratos + guardia de datos personales + tests
 python -m harness                 # todo; codigo 0 ok, 1 falla, 2 error interno del harness
 python -m harness contratos       # specs/*.spec.yaml vs codigo real
+python -m harness seguimiento     # contrato del registro de mediciones (MLflow) y sus corridas (spec 009)
 python -m harness guardia --preparados   # solo lo preparado para commit
 python scripts/instalar_hooks.py  # una vez por clon: activa .githooks (pre-commit / pre-push)
+
+# Seguimiento de mediciones con MLflow (spec 009, ver docs/MLFLOW.md): un mlflow.db, un experimento por etapa
+python -m src.seguimiento listar --db mlflow/mlflow.db     # corridas registradas
+python -m src.seguimiento resumir --db mlflow/mlflow.db    # media y desvio de la AUC entre semillas, por medicion
+python scripts/importar_mediciones_mlflow.py <resultados.json|carpeta> --etapa 1 --db mlflow/mlflow.db --param epocas=12
+python scripts/sincronizar_cuadernos.py notebooks/colab/<carpeta>/<cuaderno>.ipynb --rama <rama>   # (no toca los de las Corridas 7 a 9)
+# Modelo unico con tres salidas (spec 010, ver docs/MLFLOW.md): el cuaderno clona la rama, no copia scripts
+python scripts/preparar_manifiestos.py --unne-dir <anonimizada> --particion-vetxray <csv> --vetxray-jpg <jpgs> --salida <carpeta> --cache
+python scripts/medir_fuente.py --manifiestos <carpeta> ...          # prueba de fuente (3 condiciones); --versiones ig1,ig2a,ig2b,ig2c,ig2d --diagnostico mide la escalera ig2 y donde esta la fuga
+python scripts/entrenar_unico.py --manifiestos <carpeta> --cabezas {0,1,2,1+2,0+1+2} --alternativa {a,b,mezclada,linea_base} --semilla 42 --carpeta-resultados <dir>
+python scripts/medir_confianza.py --manifiestos <carpeta> --modelo-unico <modelo_42.pt> --salida <dir>   # confianza por fuente vs Corrida 4
+python scripts/medir_evidencia_promocion.py --manifiestos <carpeta> --modelo-pt <modelo_42.pt> --modelo-onnx <modelo_42.onnx> --unne-dir <jpgs> --salida <dir>   # evidencia de G5, G7, G8 y G9 (cuaderno colab_unico_04)
+python scripts/medir_triaje_unne.py --manifiestos <carpeta> --modelo-pt <modelo_42.pt> --etiquetas <csv anonimo> --salida <dir>   # triaje de un modelo guardado sobre la UNNE con veredicto (T5, exploratoria)
+python scripts/entrenar_unico.py ... --variante <nombre> [--epocas N] [--variaciones-geometria si]   # exploracion (FR-036): no registra version ni entra en la tabla de decision
+python scripts/entrenar_unico.py ... --candidato e60 --epocas 60   # corrida del protocolo con grupo de semillas propio (FR-037, cuaderno colab_unico_08)
+python scripts/comparar_exploracion.py --base <unico/a_parcial> --exploracion <unico/exploracion> --salida <md>   # exploracion frente a la configuracion promovida (cuaderno colab_unico_06)
+python scripts/verificar_png_unne.py ...                            # revisar los .png de 16 bits antes de subirlos
+python -m src.decision linea-base --db <mlflow.db>                  # linea base de 3 semillas por etapa
+python -m src.decision tabla --db <mlflow.db> --salida specs/010-modelo-unico-tres-salidas/decision.md
+python -m src.registro_modelos {registrar,listar,promover} --db <mlflow.db>   # promover exige --aprobado-por y promocion.json
+python -m harness promocion --corrida <id> --db <mlflow.db> [--evidencia <json>]   # compuertas G1 a G10; solo informa
 
 # Raw dataset extraction/classification (run dry-run first, always)
 python limpiar_datos_fcr.py <ruta_raiz>                       # simulation only, writes reporte_fcr.csv
@@ -155,6 +177,12 @@ Resolved by `specs/001-fcr-metadata-extraction/` (region code mapping, combined
 - DVC remote credentials belong in `.dvc/config.local` (gitignored) or env vars,
   set via `dvc remote modify --local ...` — never in `.dvc/config`, which is
   committed and shared with the team.
+
+## Bitácoras
+
+Después de cada modificación relevante (código, configs, datos, documento) invocá el subagente `bitacora` para actualizar las bitácoras antes de dar la tarea por terminada.
+
+Las bitácoras viven en `docs/Bitacoras/` (solo locales: están en `.gitignore`, no se suben al repo público) (conjunta, Stiven = corridas y entrenamiento, Lucas = análisis de los entrenamientos). Las mantiene el agente de `.claude/agents/bitacora.md`; `scripts/bitacora_pendiente.sh` lista lo que falta registrar y un hook `Stop` en `.claude/settings.json` lo recuerda. Reglas: no inventar, `[completar]` si falta un dato, `(a confirmar)` si se infiere, evidencia con hash o ruta.
 
 ## Git: dos confirmaciones y datos personales
 

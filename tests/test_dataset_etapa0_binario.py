@@ -1,7 +1,20 @@
 import cv2
 import numpy as np
 
-from src.dataset import ETIQUETAS_A_IDX, VetVisionEtapa0Dataset, region_a_etiqueta_binaria
+from src.dataset import (
+    ETIQUETAS_A_IDX,
+    VetVisionEtapa0Dataset,
+    construir_augmentacion_entrenamiento,
+    region_a_etiqueta_binaria,
+)
+
+
+def test_augmentacion_conserva_forma_y_tipo():
+    pipeline = construir_augmentacion_entrenamiento()
+    img = np.random.default_rng(0).integers(0, 256, size=(512, 512), dtype=np.uint8)
+    salida = pipeline(image=img)["image"]
+    assert salida.shape == img.shape
+    assert salida.dtype == img.dtype
 
 
 def test_region_torax_es_torax():

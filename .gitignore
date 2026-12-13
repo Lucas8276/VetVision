@@ -20,8 +20,47 @@ NOTAS-SPECKIT.md
 .claude/*
 !.claude/skills/
 !.claude/settings.json
+!.claude/agents/
 
 # Material privado de la entrega (modelo de negocio, finanzas, guias de la universidad): no se versiona
 docs/privado/
 docs/*.pdf
 docs/*.docx
+data/app/
+
+# Bitacoras del equipo: solo locales, no se suben al repo publico
+docs/Bitacoras/
+
+# Mapa pseudonimo -> id real de scripts/anonimizar_dataset_para_cloud.py: dato personal local,
+# nunca se versiona ni se sube, aunque alguien lo genere sin querer dentro del repo.
+*_mapa_pseudonimos.json
+
+# Salidas de entrenamiento (pesos, predicciones fuera de pliegue, logs): se guardan en Drive, no en el repo.
+etapa2/
+resultados_etapa1/
+resultados_etapa1_v2/
+mlflow_colab/
+*.db.tmp
+
+# Spec 010: manifiestos, cache de imagenes y salidas de prueba (datos; se guardan en Drive o local)
+manifiestos/
+cache_imagenes/
+salida_prueba/
+salida_png/
+
+# Despliegue (docs/DESPLIEGUE-AWS.md): nunca versionar el estado de Terraform ni los secretos del servidor.
+deploy/.env
+deploy/terraform/.terraform/
+deploy/terraform/*.tfstate
+deploy/terraform/*.tfstate.*
+deploy/terraform/terraform.tfvars
+deploy/terraform/*.auto.tfvars
+deploy/terraform/crash.log
+
+# Excepcion acotada: los iconos y logos de la marca (no son datos) viven en app/static/marca/ y deben versionarse.
+!app/static/marca/
+!app/static/marca/*.png
+
+# Material de otros trabajos que aparece suelto en la raiz (revision del PIF, skills): no pertenece al repositorio.
+/*.zip
+/Harness de Revisi*

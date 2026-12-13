@@ -1,0 +1,11 @@
+# Dependencias de EJECUCION de la aplicacion web (app/), para el contenedor de despliegue.
+# Solo inferencia con ONNX Runtime en CPU: no hace falta torch, torchvision ni torchxrayvision
+# (esos son para entrenar y estan en requirements.txt). Mantener alineado con app/ y con lo que
+# app/ importa de src/ (preprocessing e imagen_comun).
+fastapi>=0.141
+uvicorn>=0.52
+python-multipart
+numpy
+opencv-python-headless>=4.9
+onnx>=1.16
+onnxruntime>=1.17

@@ -1,0 +1,41 @@
+# Aplicacion + proxy HTTPS con contraseña, para una sola maquina (EC2 t3.small).
+# Uso (desde la carpeta deploy/ del servidor, ver docs/DESPLIEGUE-AWS.md):
+#   cp .env.example .env   # y completarlo
+#   docker compose up -d --build
+name: vetvision
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    volumes:
+      # Modelos ONNX: fuera de git, se suben aparte (deploy/subir_modelos.sh). Solo lectura.
+      - ${VETVISION_MODELOS:-/opt/vetvision/models}:/srv/vetvision/models:ro
+      # Base SQLite e imagenes de estudios: persisten entre reinicios y actualizaciones.
+      - datos:/datos
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      VETVISION_DOMINIO: ${VETVISION_DOMINIO:?falta VETVISION_DOMINIO en deploy/.env}
+      VETVISION_USUARIO: ${VETVISION_USUARIO:?falta VETVISION_USUARIO en deploy/.env}
+      VETVISION_CLAVE_HASH: ${VETVISION_CLAVE_HASH:?falta VETVISION_CLAVE_HASH en deploy/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  datos:
+  caddy_data:
+  caddy_config:

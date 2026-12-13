@@ -11,8 +11,10 @@
 - VetVision AI ayuda a diagnosticar radiografías de perros y gatos. Es el Proyecto Final de Grado
   (PFG) de Stiven, con Lucas como compañero de equipo, y tiene intención de viabilidad comercial.
 - **Plazos vigentes (confirmados por el equipo el 2026-11-16):** el **miércoles 2026-11-25 se entrega el
-  documento completo y el MVP** funcionando de punta a punta; el **2026-12-12 es el cierre**: correcciones
-  incorporadas, repositorio congelado y defensa ensayada. El hito original del 2026-11-18 quedó desfasado.
+  documento completo y el MVP** funcionando de punta a punta; el **domingo 2026-12-13 es el cierre** (fecha
+  fijada por el autor el 2026-12-02; antes figuraba el 12/12): correcciones incorporadas, repositorio
+  congelado y defensa ensayada. Si para esa fecha no está todo listo, no se presenta y la fecha se
+  extiende. El hito original del 2026-11-18 quedó desfasado.
   Lo demostrable y evaluable pesa más que lo deseable. Plan: `docs/PLAN-DE-CIERRE.md`.
 - **Entrega:** Proyecto Integrador Final (PIF): un documento y un MVP. El contenido del documento, las
   guías de la universidad y el PDF son privados y **no se versionan** (`docs/privado/`).
@@ -42,6 +44,10 @@
   comandos `/speckit-*` en `.claude/skills/` (traducidos al español).
 - **Harness** (`python -m harness`): valida contratos `specs/*.spec.yaml` contra el código, guardia
   de datos personales y tests. Corre en hooks de Claude, hooks de git (opcionales) y CI.
+- **Seguimiento de mediciones con MLflow** (`specs/009-seguimiento-mediciones-mlflow`, `docs/MLFLOW.md`): un único
+  `mlflow.db` con un experimento por etapa (0, 1, 2); en Colab se trabaja local y se vuelca a Drive. Registrar nunca
+  interrumpe una medición y nunca guarda identificadores. Una diferencia menor que el desvío entre 3 semillas no se
+  considera mejora. `python -m harness seguimiento` verifica el contrato.
 
 ## Convenciones
 
@@ -69,23 +75,51 @@
 - La planilla de diagnósticos de un año que no está en el dataset no sirve: antes de transcribir se
   verifica que el identificador exista en los datos.
 
-## Estado (2026-11-17)
+## Estado (2026-11-17, actualizado de madrugada)
 
 - Prompt de trabajo: `docs/PROMPT-FABLE.md`. Plan de cierre: `docs/PLAN-DE-CIERRE.md`.
-- **Etapa 0 entrenada** (Corrida 3, detalle en `ENTRENAMIENTOS.md`). Medición exploratoria del 2026-11-17
-  sobre el held-out de 1603 imágenes, a reproducir bajo el spec de evaluación: balanced accuracy 92,45 %
-  (IC 95 % por bootstrap: 91,2 a 93,7), ROC-AUC 0,955 (0,942 a 0,967), sensibilidad para TORAX 88,3 %,
-  especificidad 96,6 %, latencia de punta a punta en CPU con mediana de 0,14 s por imagen.
-- **Hallazgo abierto: fuga por paciente.** 1473 de las 1603 imágenes de validación (91,9 %) son de un
-  paciente que también tiene imágenes en entrenamiento. En las 130 imágenes de pacientes que solo están
-  en validación la balanced accuracy es 88,1 % (muestra chica, todavía sin intervalo). Falta
-  reparticionar por paciente y volver a medir; hasta entonces el 92,45 % se informa con esta salvedad.
+- **Fuga por paciente, resuelta.** La Corrida 3 partía entrenamiento y validación al azar por imagen:
+  91,9 % de la validación (1473 de 1603 imágenes) era de un paciente también presente en entrenamiento.
+  Se especificó la partición por paciente (`specs/007-evaluacion-modelo`, `src/particion.py`) y se
+  corrió de nuevo (Corrida 4, misma configuración, 0 grupos de paciente compartidos).
+- **Etapa 0, modelo oficial actualizado (Corrida 4).** Balanced accuracy **91,45 %** sobre 1601 imágenes
+  de validación sin ningún paciente compartido con entrenamiento (accuracy 91,57 %, F1 macro 91,53 %).
+  Sigue por encima del umbral de promoción (0,90). Es 1 punto menos que el 92,45 % de la Corrida 3: la
+  fuga inflaba la métrica, pero no de forma dramática. **Este es el checkpoint que usa la aplicación**
+  (`models/etapa0_region.pt`/`.onnx`); el de la Corrida 3 se conserva como `..._c3.*` para referencia.
+  Detalle completo en `ENTRENAMIENTOS.md`, Corrida 4.
+- **Medición completa repetida sobre la Corrida 4** (2026-11-17, mismo conjunto de validación de 1601
+  imágenes sin fuga): ROC-AUC 94,47 % (IC95 93,10–95,73), sensibilidad para TORAX 89,31 % (IC95
+  87,15–91,34), especificidad para NO_TORAX 93,59 % (IC95 91,86–95,24), calibración razonable (ECE
+  3,6 %; por encima de 95 % de confianza el acierto real es 95,7 %), latencia de punta a punta en CPU
+  con mediana de 0,189 s por imagen. Por especie: canino 91,94 % de acierto (n=1352), **felino 86,80 %
+  (n=197)** — confirma que dejar felinos fuera del alcance evaluado fue la decisión correcta por ahora.
+  Hallazgo nuevo, sin confirmar con casos concretos: por **nombre** de paciente (no por ID) hay 97
+  pacientes (30 % de la validación) que comparten nombre con entrenamiento, con ~3 puntos de mejor
+  desempeño que los realmente nuevos. Explicación más probable (equipo, 2026-11-17): el mismo animal
+  con placas de distintos momentos, registrado con un ID nuevo en cada visita — no un error del
+  parser ni una coincidencia de nombres. Si es así, la partición por paciente (`grupo_paciente`,
+  spec 007) no lo detecta porque agrupa por ID, no por identidad real del animal; es una limitación
+  conocida de cómo el equipo de origen asigna el ID, no del código. No amerita una corrección ahora:
+  dejarlo registrado como limitación del dataset. Detalle en `docs/privado/evaluacion/corrida4/`.
 - **Dataset medido:** 8158 estudios, 8015 con imagen, años 2018 a 2026; 3796 imágenes de tórax
   (3415 caninas, 379 felinas, 2 sin dato de especie).
-- **Diagnósticos:** transcripción en curso (se hace por año). El cruce con las placas va por
-  identificador y fecha; la unidad de análisis es el estudio, no la imagen.
-- **Harness:** 61 tests; contratos con 11 campos `ok`, 4 secciones `pendiente` y 21 campos
-  `sin_verificacion`. CI en verde.
-- **Demo web local** (`server.py`): se reemplaza por el MVP de la feature `004-mvp-web` (en especificación).
-- **Pendientes:** MVP, Etapa 1 (según cantidad de diagnósticos), spec de evaluación, harness del
-  documento, anonimización, verificadores de contratos faltantes, Etapa 2 (necesita más anotación).
+- **Diagnósticos:** cruce real contra el dataset (2026-11-17): 111 filas etiquetables, 98 pacientes con
+  veredicto sano/no sano (28 normales, 70 no sanos) — Etapa 1 queda en carácter exploratorio por el
+  tamaño de muestra. Detalle agregado en `docs/privado/etiquetas/resumen_etiquetas.md` (privado).
+- **MVP web implementado** (`app/`, spec `004-mvp-web`): API con FastAPI, ONNX Runtime y SQLite, 59
+  tests, incluida la paridad real ONNX↔PyTorch. Reemplaza a la demo de una sola pantalla; `server.py`,
+  `VetVision Demo.dc.html` y `support.js` se retiraron del repositorio el 2026-11-17 (decisión del
+  equipo), junto con `flask`/`flask-cors` de `requirements.txt` (sin otro uso). `python -m app` lo
+  levanta con un solo comando. Panel visual rediseñado (2026-11-17)
+  sobre la misma identidad oscura/turquesa: barra de confianza con umbrales, invertir/realzar
+  contraste de la imagen, filtros y búsqueda en el listado; sin tocar la lógica ni romper tests.
+  Pendiente de revisión visual humana en el navegador y de decidir si corregir región manualmente
+  (como hallazgos) es parte del alcance.
+- **Harness:** 158 tests; contratos con 12 campos `ok`, 4 secciones `pendiente` y 21 campos
+  `sin_verificacion`. Nuevo subcomando `python -m harness documento` (verifica el documento de entrega:
+  hechos, citas, datos personales, descargo, revisión humana). CI en verde.
+- **Modelo único con tres salidas** (`specs/010-modelo-unico-tres-salidas`, rama del mismo nombre, 2026-12-06): código, cuadernos de Colab (`colab_unico_00` a `03`), registro de versiones, tabla de decisión y compuertas G1 a G10 implementados y probados con datos sintéticos; **ninguna corrida real todavía**. El modelo oficial sigue siendo la Corrida 4 hasta que un candidato pase las compuertas y una persona lo apruebe. Detalle en `docs/MLFLOW.md`.
+- **Pendientes:** Etapa 1 (con el N real, exploratoria), spec de evaluación completo (incremento 2),
+  anonimización, verificadores de contratos faltantes, Etapa 2 (necesita más anotación), revisión
+  humana de los capítulos del documento reescritos esta madrugada.

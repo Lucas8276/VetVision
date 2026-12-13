@@ -1,0 +1,57 @@
+# Extensión del contrato del registro de mediciones (spec 009) para la spec 010.
+# NO reemplaza specs/009-seguimiento-mediciones-mlflow/contracts/registro-medicion.yaml: lo complementa.
+# Lo lee `python -m harness seguimiento` (a ampliar) y lo replican las constantes de src/seguimiento.py.
+version: 1
+extiende: specs/009-seguimiento-mediciones-mlflow/contracts/registro-medicion.yaml
+
+experimentos_adicionales:
+  - vetvision-modelos        # versiones de modelo (Model Registry); artifact_location junto al mlflow.db
+
+etiquetas_opcionales:        # nunca obligatorias: las corridas de la spec 009 siguen siendo válidas
+  - alternativa
+  - cabezas
+  - modelo_unico
+  - variante_imagen
+  - procesamiento
+  - receta
+  - ponderacion
+  - especie
+  - huella_ajuste
+  - huella_validacion
+  - regla_decision
+  - arbol_sucio
+  - rol
+  - promovible
+
+valores_permitidos:
+  alternativa: [a, b, c, mezclada, linea_base, prueba_fuente]
+  cabezas: ["0", "1", "2", "1+2", "0+1+2"]
+  variante_imagen: [jpg454, png16]
+  receta: [completa, parcial]
+  ponderacion: [igual, equilibrada, no_aplica]
+  especie: [perro]
+  rol: [retador, champion]
+  promovible: ["si", "no"]
+  arbol_sucio: ["si", "no"]
+
+reglas:
+  - "grupo_semillas incluye variante_imagen, procesamiento, receta, ponderacion, cabezas y alternativa (FR-025)"
+  - "una corrida de alternativa=a lleva modelo_unico; las tres corridas de un entrenamiento comparten su valor"
+  - "especie=perro en toda corrida de la spec 010 (FR-007)"
+  - "huella_validacion y huella_ajuste son hashes de 12 caracteres; nunca identificadores"
+
+modelos_registrados:
+  nombres: [vetvision-etapa0, vetvision-etapa1, vetvision-etapa2, vetvision-unico]
+  alias: [champion, challenger]       # a lo sumo uno por versión; un alias apunta a una sola versión
+  etiquetas_de_version: [corrida_origen, huella_validacion, variante_imagen, procesamiento, rol, promovible]
+  firma:
+    entrada: {nombre: input, tipo: float32, forma: [-1, 1, 512, 512], rango: "xrv.utils.normalize(maxval=255)"}
+    salidas_modelo_unico:
+      - {nombre: region, forma: [-1, 2]}
+      - {nombre: triaje, forma: [-1, 1]}
+      - {nombre: hallazgos, forma: [-1, 6]}
+  paridad: {atol: 0.001, decision_identica: "100 % de las placas de la prueba"}
+
+privacidad:
+  heredada: specs/009-seguimiento-mediciones-mlflow/contracts/registro-medicion.yaml
+  ningun_valor_con_forma_de_identificador: true
