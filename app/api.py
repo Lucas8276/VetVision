@@ -223,12 +223,23 @@ def crear_app(configuracion: Configuracion, registro: RegistroModelos) -> FastAP
         resultado["descargo"] = DESCARGO
         return resultado
 
+    @app.get("/api/mapas/salidas")
+    def salidas_de_mapa():
+        """Salidas de los modelos en uso para las que se puede pedir un mapa de calor."""
+        titulos = {"region": "Región (¿es tórax?)", "triaje": "Triaje (probabilidad de no sano)"}
+        return [{"salida": s, "titulo": titulos.get(s) or _etiqueta_de_tipo(tipo)}
+                for s, tipo in comparativa_modelos.salidas_de_mapa(registro)]
+
     @app.get("/api/estudios/{codigo}/mapa")
-    def mapa_estudio(codigo: str, modelo: Literal["nuevo", "anterior"] = Query(...), salida: str = Query(...)):
-        """PNG con las zonas de la placa que suman a favor de una salida (`region`, `triaje` o un hallazgo)."""
+    def mapa_estudio(codigo: str, modelo: Literal["nuevo", "anterior", "actual"] = Query(...), salida: str = Query(...),
+                     marcar: bool = Query(False)):
+        """PNG con las zonas de la placa que suman a favor de una salida (`region`, `triaje` o un hallazgo).
+
+        `modelo=actual` usa los modelos que la aplicacion tiene en uso. `marcar=true` agrega un recuadro alrededor de la
+        zona de mayor activacion (aproximada: no es una deteccion de la lesion)."""
         almacen.obtener_estudio(codigo)
         try:
-            datos = comparativa_modelos.mapa_png(registro, modelo, salida, almacen.ruta_imagen(codigo))
+            datos = comparativa_modelos.mapa_png(registro, modelo, salida, almacen.ruta_imagen(codigo), marcar=marcar)
         except mapas.MapaNoDisponible as error:
             raise ErrorApp("mapa_no_disponible", f"No hay mapa para esa salida: {error}.")
         return Response(content=datos, media_type="image/png", headers={"Cache-Control": "no-store"})

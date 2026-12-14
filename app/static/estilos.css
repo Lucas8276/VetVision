@@ -280,7 +280,17 @@ button.vv-peligro:hover:not(:disabled) { background: rgba(248, 113, 113, .1); }
   min-height: 280px;
 }
 
-.vv-imagen-radiografia { width: 100%; max-height: 70vh; object-fit: contain; display: block; }
+.vv-imagen-radiografia { width: 100%; max-height: 70vh; object-fit: contain; display: block; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+.vv-marco-imagen { touch-action: none; }
+.vv-marco-imagen.vv-con-zoom { cursor: grab; }
+.vv-marco-imagen.vv-arrastrando { cursor: grabbing; }
+.vv-zoom-valor { align-self: center; font-size: 13px; color: var(--vv-texto-2); min-width: 44px; text-align: center; }
+.vv-herramientas-mapa { align-items: center; }
+.vv-herramientas-mapa label { font-size: 13px; color: var(--vv-texto-2); }
+.vv-herramientas-mapa select { flex: 1 1 180px; min-width: 160px; }
+.vv-marcar { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.vv-aviso-mapa[hidden] { display: none; }
+.vv-aviso-mapa { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0; }
 .vv-imagen-radiografia.vv-invertida { filter: invert(1); }
 .vv-imagen-radiografia.vv-contraste { filter: contrast(1.45) brightness(1.05); }
 .vv-imagen-radiografia.vv-invertida.vv-contraste { filter: invert(1) contrast(1.45) brightness(1.05); }
