@@ -128,6 +128,16 @@ def test_la_variante_n_vx_cero_deja_la_region_solo_con_la_unne(tmp_path):
     assert p["n_vx_fuji"] == 0 and p["n_vx_carestream"] == 0
 
 
+def test_sin_vetxray_region_quita_la_etiqueta_de_region_pero_deja_a_vetxray_en_los_lotes(tmp_path):
+    """La region solo con la UNNE no puede dejar sin entrenar al triaje y los hallazgos (que solo aprenden de VetXRay)."""
+    assert _correr(tmp_path, "--cabezas", "0+1+2", "--epocas", "1", carpeta="ref") == 0
+    assert _correr(tmp_path, "--cabezas", "0+1+2", "--epocas", "1", "--sin-vetxray-region", carpeta="var") == 0
+    ref, var = _resultado(tmp_path, "ref")["params"], _resultado(tmp_path, "var")["params"]
+    assert ref["proporcion_vx_lote"] > 0
+    assert var["proporcion_vx_lote"] == ref["proporcion_vx_lote"]          # mismos lotes que la referencia
+    assert var["n_vx_fuji"] == 0 and var["n_vx_carestream"] == 0           # y ninguna placa de VetXRay aporta a la region
+
+
 def test_el_entrenador_nunca_lee_las_etiquetas_sano_no_sano_de_la_unne():
     for ruta in ("scripts/entrenar_unico.py", "src/manifiesto.py", "src/multitarea.py", "src/particion_unico.py"):
         texto = (RAIZ / ruta).read_text(encoding="utf-8")

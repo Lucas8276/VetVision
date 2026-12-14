@@ -142,7 +142,13 @@ def cargar_datos(args):
     mezcla = np.flatnonzero((M["en_mezcla"] == 1).to_numpy())
     if args.n_vx < len(mezcla):
         orden = sorted(mezcla, key=lambda i: M.loc[i, "archivo"])[args.n_vx:]
-        M.loc[orden, ["y_region", "en_mezcla"]] = [np.nan, 0]
+        if args.sin_vetxray_region:
+            # Solo se quita la etiqueta de region: las placas de VetXRay siguen en los lotes (con la misma proporcion que la
+            # configuracion de referencia) porque son las unicas que entrenan el triaje y los hallazgos. Con `en_mezcla = 0`
+            # el muestreo no las traia y esas dos cabezas quedaban sin entrenar (AUC de 0,5, cuaderno 10, 2026-12-13).
+            M.loc[orden, "y_region"] = np.nan
+        else:
+            M.loc[orden, ["y_region", "en_mezcla"]] = [np.nan, 0]
     return M, X
 
 
@@ -445,8 +451,8 @@ def entrenar(args):
     params = {"semilla": args.semilla, "epocas": args.epocas, "batch": args.batch, "lr_cabeza": lr, "receta": args.receta,
               "cabezas": args.cabezas, "ponderacion": args.ponderacion if len(activas) > 1 else "no_aplica",
               "variante_imagen": args.variante_imagen, "procesamiento": args.procesamiento,
-              "n_vx_fuji": int(((M["fuente"] == "vx_fuji") & (M["en_mezcla"] == 1)).sum()),
-              "n_vx_carestream": int(((M["fuente"] == "vx_carestream8") & (M["en_mezcla"] == 1)).sum()),
+              "n_vx_fuji": int(((M["fuente"] == "vx_fuji") & (M["en_mezcla"] == 1) & M["y_region"].notna()).sum()),
+              "n_vx_carestream": int(((M["fuente"] == "vx_carestream8") & (M["en_mezcla"] == 1) & M["y_region"].notna()).sum()),
               "proporcion_vx_lote": round(p_vx, 4), "pesos_perdida": ",".join(f"{k}={v:.3f}" for k, v in w.items()),
               "n_train": int(len(idx_train)), "n_val": int(len(idx_val)), "grupos_compartidos": 0,
               "unfreeze_layers": ",".join(receta["unfreeze"] or ["todo"]), "backbone_lr_factor": args.backbone_lr_factor,
