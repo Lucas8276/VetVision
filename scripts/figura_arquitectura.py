@@ -1,5 +1,5 @@
-"""Dibuja la Figura 1 del documento (arquitectura real y prevista, de punta a punta) con el estado actual: las tres etapas
-conectadas a la aplicacion. Solo usa matplotlib. Sin datos de pacientes.
+"""Dibuja la Figura 1 del documento (arquitectura real y prevista, de punta a punta) con el estado actual: el modelo unico con tres
+salidas conectado a la aplicacion y desplegado como demostracion en AWS. Solo usa matplotlib. Sin datos de pacientes.
 
     python scripts/figura_arquitectura.py --salida docs/privado/documento/capturas/figura1_arquitectura.png
 """
@@ -40,41 +40,52 @@ def main():
     ax.axis("off")
 
     # fila superior: de la placa al informe
-    w, h, y = 3.6, 2.3, 10.2
-    xs = [0.4, 4.95, 9.5, 14.05, 18.6, 23.15]
-    caja(ax, xs[0], y, w, h, "Equipo de radiografía\nFCR PRIMA (UNNE)\n.ddo / .hq", GRIS, tam=9)
-    caja(ax, xs[1], y, w, h, "Extracción propia\nsrc/ddo_parser.py\n(.txt + imagen)", AZUL, tam=9)
-    caja(ax, xs[2], y, w, h, "Etapa 0\n¿Es tórax canino?\nvalidada para uso", VERDE, "#eaf6ee", negrita=True, tam=9)
-    caja(ax, xs[3], y, w, h, "Etapa 1\nsano / no sano\ndemostración\n(nivel «baja»)", AMBAR, "#fff7dd", tam=8.8)
-    caja(ax, xs[4], y, w, h, "Etapa 2\n8 hallazgos\ndemostración\n(umbral 0,9)", AMBAR, "#fff7dd", tam=8.8)
-    caja(ax, xs[5], y, w, h, "Borrador con\nconfianza y\ndescargo", AZUL, tam=9)
-    for k in range(5):
-        flecha(ax, (xs[k] + w, y + h / 2), (xs[k + 1], y + h / 2))
+    y, h = 10.2, 2.3
+    caja(ax, 0.4, y, 3.4, h, "Equipo de\nradiografía FCR\nPRIMA (UNNE)\n.ddo / .hq", GRIS, tam=8.6)
+    caja(ax, 4.4, y, 3.4, h, "Extracción propia\nsrc/ddo_parser.py\n(.txt + imagen)", AZUL, tam=9)
+    flecha(ax, (3.8, y + h / 2), (4.4, y + h / 2))
 
-    # decision humana y salida
-    caja(ax, xs[5], 6.4, w, 2.3, "Veterinario\nmatriculado:\nvalida, corrige\no descarta", VERDE, "#eaf6ee", negrita=True, tam=9)
-    caja(ax, xs[5], 2.8, w, 2.3, "Informe cerrado\n+ listado de\nestudios", AZUL, tam=9)
-    flecha(ax, (xs[5] + w / 2, y), (xs[5] + w / 2, 8.7))
-    flecha(ax, (xs[5] + w / 2, 6.4), (xs[5] + w / 2, 5.1))
+    # modelo unico con tres salidas
+    ax.add_patch(FancyBboxPatch((8.4, 8.5), 13.0, 4.7, boxstyle="round,pad=0.02,rounding_size=0.12", linewidth=2, edgecolor=AZUL,
+                                facecolor="#f6f9fd"))
+    ax.text(14.9, 12.65, "Modelo único con tres salidas (DenseNet-121, versión 18)", ha="center", va="center", fontsize=9.6,
+            fontweight="bold", color="#1b1f24")
+    sw, sy, sh = 3.9, 9.0, 2.7
+    sx = [8.7, 12.9, 17.1]
+    caja(ax, sx[0], sy, sw, sh, "Región\n¿es tórax?\nP(tórax) ≥ 0,8\nvalidada para uso", VERDE, "#eaf6ee", negrita=True, tam=8.8)
+    caja(ax, sx[1], sy, sw, sh, "Triaje\nsano / no sano\ndemostración\nAUC 0,81\n(VetXRay)", AMBAR, "#fff7dd", tam=8.8)
+    caja(ax, sx[2], sy, sw, sh, "Hallazgos (5)\ndemostración\numbral 0,9\nAUC macro 0,79\n(VetXRay)", AMBAR, "#fff7dd", tam=8.8)
+    flecha(ax, (sx[0] + sw, sy + sh / 2), (sx[1], sy + sh / 2))
+    flecha(ax, (sx[1] + sw, sy + sh / 2), (sx[2], sy + sh / 2))
+    flecha(ax, (7.8, y + h / 2), (8.4, y + h / 2))
+
+    # borrador, decision humana y salida
+    bx, bw = 22.2, 4.4
+    caja(ax, bx, y, bw, h, "Borrador con\nconfianza y\ndescargo", AZUL, tam=9)
+    flecha(ax, (21.4, y + h / 2), (bx, y + h / 2))
+    caja(ax, bx, 6.4, bw, 2.3, "Veterinario\nmatriculado:\nvalida, corrige\no descarta", VERDE, "#eaf6ee", negrita=True, tam=9)
+    caja(ax, bx, 2.8, bw, 2.3, "Informe cerrado\n+ listado de\nestudios", AZUL, tam=9)
+    flecha(ax, (bx + bw / 2, y), (bx + bw / 2, 8.7))
+    flecha(ax, (bx + bw / 2, 6.4), (bx + bw / 2, 5.1))
 
     # rama: no es torax
-    caja(ax, 9.5, 6.0, 4.1, 2.7, "Si NO es tórax:\naviso en pantalla\n(nunca bloquea).\nSin hallazgos automáticos;\nse cargan a mano.",
-         ROJO, "#fdecea", tam=8.6)
-    flecha(ax, (xs[2] + w / 2, y), (xs[2] + w / 2, 8.7), color=ROJO, texto="NO_TORAX", desp=(1.1, -0.1))
+    caja(ax, 8.7, 5.6, 3.9, 2.1, "Si NO es tórax:\naviso en pantalla\n(nunca bloquea).\nHallazgos a mano.", ROJO, "#fdecea", tam=8.4)
+    flecha(ax, (sx[0] + sw / 2, sy), (sx[0] + sw / 2, 7.7), color=ROJO, texto="NO_TORAX", desp=(1.1, -0.45))
 
-    # entrenamiento
-    caja(ax, 4.95, 2.8, 4.2, 2.3, "UNNE (placas propias)\nentrena la Etapa 0", GRIS, "#f3f4f6", tam=9)
-    caja(ax, 12.2, 2.8, 9.3, 2.3, "VetXRay (Zenodo, CC BY 4.0, otro hospital)\nentrena las Etapas 1 y 2", GRIS, "#f3f4f6", tam=9)
-    flecha(ax, (6.6, 5.1), (10.4, y), color="#888888", estilo=":", rad=-0.12)
-    flecha(ax, (16.0, 5.1), (xs[3] + w / 2, y), color="#888888", estilo=":", rad=0.05)
-    flecha(ax, (19.6, 5.1), (xs[4] + w / 2, y), color="#888888", estilo=":", rad=-0.05)
-    ax.text(0.4, 7.5, "Aplicación web (app/):\nFastAPI + ONNX Runtime\n+ SQLite, un solo proceso\n(python -m app)", fontsize=8.8, color="#444444", va="center")
+    # entrenamiento y registro
+    caja(ax, 0.4, 2.8, 14.4, 2.3, "Entrenamiento en Colab (GPU), 60 épocas\nUNNE (placas propias): región\nVetXRay (Zenodo, CC BY 4.0, otro hospital): triaje y hallazgos",
+         GRIS, "#f3f4f6", tam=9)
+    caja(ax, 15.6, 2.8, 6.0, 2.3, "Registro MLflow y compuertas\nG1 a G10 + aprobación humana\nONNX publicado", GRIS, "#f3f4f6", tam=8.8)
+    flecha(ax, (14.8, 3.95), (15.6, 3.95))
+    flecha(ax, (18.6, 5.1), (18.6, 8.5), color="#888888", estilo=":")
+    ax.text(0.4, 7.4, "Aplicación web (app/): FastAPI +\nONNX Runtime + SQLite. Muestra la\ncomparativa con los modelos separados\ny los mapas de activación por salida.",
+            fontsize=8.6, color="#444444", va="center")
 
-    # prevista
-    caja(ax, 0.4, 0.3, 8.8, 1.7, "Nube pública (PREVISTA)\nbloqueada hasta anonimizar los datos de pacientes", GRIS, "#ffffff", "--", tam=8.6)
-    ax.text(26.8, 0.35, "Trazo continuo: implementado  |  Trazo punteado: previsto\nVerde: validado para uso  |  Ámbar: demostración técnica",
+    # despliegue
+    caja(ax, 0.4, 0.3, 10.6, 1.7, "Despliegue en AWS (EC2, Ohio):\nDocker + Caddy, HTTPS y clave.\nDatos anonimizados.", AZUL, "#ffffff", tam=8.6)
+    ax.text(26.8, 0.35, "Trazo continuo: flujo de la aplicación  |  Trazo punteado: publicación del modelo\nVerde: validado para uso  |  Ámbar: demostración técnica",
             ha="right", va="bottom", fontsize=8.6, color="#444444")
-    ax.set_title("Arquitectura real y prevista, de punta a punta (estado al 25/11/2026)", fontsize=13, fontweight="bold", loc="left")
+    ax.set_title("Arquitectura de punta a punta (estado al 13/12/2026)", fontsize=13, fontweight="bold", loc="left")
     destino = Path(a.salida)
     destino.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(destino, bbox_inches="tight", facecolor="white")
