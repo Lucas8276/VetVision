@@ -105,6 +105,8 @@ def main(argv=None):
     r = resumir(M)
     (salida / "region_bateria.json").write_text(json.dumps(r, indent=1, sort_keys=True), encoding="utf-8")
     (salida / "region_bateria.md").write_text(_markdown(r), encoding="utf-8")
+    # Por imagen (nombres numericos de la bateria, sin identificadores): permite ver que probabilidad tuvo cada caso, p. ej. la foto de la flor.
+    M[["ruta", "grupo", "es_torax", "p_torax"]].to_csv(salida / "region_bateria_por_imagen.csv", index=False)
     print(_markdown(r))
     return 0
 
