@@ -51,6 +51,7 @@ python scripts/medir_triaje_unne.py --manifiestos <carpeta> --modelo-pt <modelo_
 python scripts/entrenar_unico.py ... --variante <nombre> [--epocas N] [--variaciones-geometria si]   # exploracion (FR-036): no registra version ni entra en la tabla de decision
 python scripts/entrenar_unico.py ... --candidato e60 --epocas 60   # corrida del protocolo con grupo de semillas propio (FR-037, cuaderno colab_unico_08)
 python scripts/comparar_exploracion.py --base <unico/a_parcial> --exploracion <unico/exploracion> --salida <md>   # exploracion frente a la configuracion promovida (cuaderno colab_unico_06)
+python scripts/exportar_resultados_mlflow.py --db <mlflow.db> --salida docs/resultados   # tabla de resultados por corrida (lee el SQLite sin MLflow)
 python scripts/verificar_png_unne.py ...                            # revisar los .png de 16 bits antes de subirlos
 python -m src.decision linea-base --db <mlflow.db>                  # linea base de 3 semillas por etapa
 python -m src.decision tabla --db <mlflow.db> --salida specs/010-modelo-unico-tres-salidas/decision.md

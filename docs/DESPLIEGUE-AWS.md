@@ -20,9 +20,11 @@ Archivos: `Dockerfile`, `requirements-app.txt`, `deploy/docker-compose.yml`, `de
 - Medido: sin credenciales Caddy responde 401 en `/` y en `/api`; con credenciales correctas, 200.
 - **No medido:** el tiempo de inferencia en la CPU de la t3.small (las cifras de arriba son de mi PC, no de AWS), ni el
   costo real mensual (revisá la calculadora de precios de AWS para `sa-east-1`).
-- **No probado:** `terraform plan/apply` (Terraform no estaba instalado al escribirlo) ni el despliegue en una EC2 real.
-  Los archivos de `deploy/terraform/` siguen la misma estructura que tu `odoo-aws-terraform`, pero esperá algún ajuste
-  en la primera corrida.
+- **Probado (2026-12-13):** los pasos de este manual se ejecutaron una vez. `terraform apply` creó la instancia EC2
+  t3.small y la aplicación quedó levantada con Docker y Caddy (HTTPS y contraseña); el servidor cargó los 6 modelos.
+  La región usada fue `us-east-2` (Ohio), no `sa-east-1`, porque la cuenta de AWS no permite EC2 en São Paulo: hay que
+  pasar `-var region=us-east-2` o cambiar el valor por defecto. Es un despliegue de demostración, sin datos de pacientes.
+- **Todavía no probado:** una predicción de punta a punta en el servidor (solo se verificó la carga de los modelos).
 
 ## Antes de empezar
 

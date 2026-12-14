@@ -1,0 +1,27 @@
+# Versiones EXACTAS con las que se entreno, evaluo y probo el proyecto (Python 3.13.14, Windows 11,
+# CPU). Generado el 2026-12-12 desde el entorno virtual del proyecto. requirements.txt declara los
+# minimos; este archivo fija el conjunto reproducible:
+#     pip install -r requirements-lock.txt
+# Si pip no encuentra alguna version en otra plataforma, usar requirements.txt y registrar la diferencia.
+torch==2.14.0
+torchvision==0.29.0
+torchxrayvision==1.5.4
+opencv-python==5.0.0.93
+albumentations==2.0.8
+numpy==2.5.3
+Pillow==12.3.0
+pylibjpeg==2.1.0
+pylibjpeg-libjpeg==2.4.0
+pandas==3.0.5
+scikit-learn==1.9.1
+mlflow==3.16.0
+dvc[s3]==3.67.1
+onnx==1.22.0
+onnxruntime==1.30.0
+onnxscript==0.7.2
+pytest==9.1.1
+pyyaml==6.0.3
+fastapi==0.141.1
+uvicorn==0.52.4
+python-multipart==0.0.32
+httpx==0.28.1

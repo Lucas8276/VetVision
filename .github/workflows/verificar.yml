@@ -20,5 +20,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements-ci.txt
+      - name: Analisis estatico (errores reales)
+        run: |
+          pip install ruff==0.17.7
+          ruff check .
       - name: Harness (contratos + guardia + tests)
         run: python -m harness
