@@ -396,7 +396,7 @@ function vvMostrarMapaEnVisor(codigo, modelo, salida, titulo) {
   document.getElementById("vv-contraste").classList.remove("vv-activo");
   img.alt = `Mapa de calor de ${titulo} sobre la radiografía`;
   img.onerror = () => { aviso.querySelector("span").textContent = `No hay mapa para ${titulo}.`; };
-  const marcar = document.getElementById("vv-marcar-zona")?.checked ? "&marcar=true" : "";
+  const marcar = document.getElementById("vv-marcar-zona")?.getAttribute("aria-pressed") === "true" ? "&marcar=true" : "";
   img.src = `/api/estudios/${encodeURIComponent(codigo)}/mapa?modelo=${encodeURIComponent(modelo)}` +
             `&salida=${encodeURIComponent(salida)}${marcar}`;
   aviso.querySelector("span").textContent = marcar
@@ -433,7 +433,13 @@ async function vvIniciarMapaSuperior(codigo) {
   };
   boton.addEventListener("click", mostrar);
   selector.addEventListener("change", () => { if (!document.getElementById("vv-aviso-mapa").hidden) mostrar(); });
-  document.getElementById("vv-marcar-zona").addEventListener("change", () => { if (!document.getElementById("vv-aviso-mapa").hidden) mostrar(); });
+  const interruptor = document.getElementById("vv-marcar-zona");
+  interruptor.addEventListener("click", () => {
+    const activo = interruptor.getAttribute("aria-pressed") !== "true";
+    interruptor.setAttribute("aria-pressed", String(activo));
+    interruptor.classList.toggle("vv-activo", activo);
+    if (!document.getElementById("vv-aviso-mapa").hidden) mostrar();
+  });
 }
 
 async function vistaDetalle(codigo) {
@@ -497,7 +503,9 @@ async function vistaDetalle(codigo) {
           <label for="vv-salida-mapa">Mapa de calor</label>
           <select id="vv-salida-mapa"><option>Cargando…</option></select>
           <button type="button" class="vv-secundario" id="vv-ver-mapa">Ver mapa</button>
-          <label class="vv-marcar"><input type="checkbox" id="vv-marcar-zona" /> Marcar la zona</label>
+          <button type="button" class="vv-secundario vv-interruptor" id="vv-marcar-zona" aria-pressed="false">
+            <span class="vv-interruptor-caja" aria-hidden="true"></span>Marcar la zona
+          </button>
         </div>
         <p class="vv-hallazgo-meta">Rueda del mouse o +/− para acercar; arrastrá para mover; doble clic para restablecer.</p>
         <p class="vv-nota-alerta vv-aviso-mapa" id="vv-aviso-mapa" hidden>
