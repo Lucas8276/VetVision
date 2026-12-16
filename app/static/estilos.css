@@ -280,7 +280,30 @@ button.vv-peligro:hover:not(:disabled) { background: rgba(248, 113, 113, .1); }
   min-height: 280px;
 }
 
-.vv-imagen-radiografia { width: 100%; max-height: 70vh; object-fit: contain; display: block; }
+.vv-imagen-radiografia { width: 100%; max-height: 70vh; object-fit: contain; display: block; transform-origin: 0 0; user-select: none; -webkit-user-drag: none; }
+.vv-marco-imagen { touch-action: none; }
+.vv-marco-imagen.vv-con-zoom { cursor: grab; }
+.vv-marco-imagen.vv-arrastrando { cursor: grabbing; }
+.vv-zoom-valor { align-self: center; font-size: 13px; color: var(--vv-texto-2); min-width: 44px; text-align: center; }
+.vv-herramientas-mapa { align-items: center; }
+.vv-herramientas-mapa label { font-size: 13px; color: var(--vv-texto-2); }
+.vv-herramientas-mapa select {
+  flex: 1 1 180px; min-width: 160px; min-height: var(--vv-toque); border-radius: var(--vv-radio-ctrl);
+  border: 1px solid var(--vv-borde-fuerte); background: var(--vv-bg); color: var(--vv-texto);
+  font: inherit; padding: 0 10px; color-scheme: dark; cursor: pointer;
+}
+.vv-herramientas-mapa select:hover { border-color: var(--vv-texto-2); }
+.vv-interruptor { display: inline-flex; align-items: center; gap: 10px; }
+.vv-interruptor-caja {
+  width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--vv-borde-fuerte);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; transition: background .15s, border-color .15s;
+}
+.vv-interruptor.vv-activo .vv-interruptor-caja { background: var(--vv-acento-2); border-color: var(--vv-acento-2); }
+.vv-interruptor.vv-activo .vv-interruptor-caja::after {
+  content: ""; width: 5px; height: 10px; border: solid #04121c; border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg);
+}
+.vv-aviso-mapa[hidden] { display: none; }
+.vv-aviso-mapa { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0; }
 .vv-imagen-radiografia.vv-invertida { filter: invert(1); }
 .vv-imagen-radiografia.vv-contraste { filter: contrast(1.45) brightness(1.05); }
 .vv-imagen-radiografia.vv-invertida.vv-contraste { filter: invert(1) contrast(1.45) brightness(1.05); }

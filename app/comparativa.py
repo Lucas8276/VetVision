@@ -101,16 +101,39 @@ def comparar(registro, ruta_imagen):
             "coinciden_en_region": len(etiquetas) == 2 and etiquetas[0] == etiquetas[1]}
 
 
-def mapa_png(registro, identificador, salida, ruta_imagen):
-    """PNG del mapa de calor de una salida (`region`, `triaje` o el nombre de un hallazgo) de un juego de modelos."""
+def _modelos_de(registro, identificador):
+    """Modelos de un juego. `actual` son los que la aplicacion usa hoy (no hace falta tener los dos juegos cargados)."""
+    if identificador == "actual":
+        return list(registro.modelos)
     j = juegos(registro)
     if identificador not in j:
         raise mapas.MapaNoDisponible("ese juego de modelos no está cargado")
-    region, triaje, hallazgos = partes(j[identificador])
+    return j[identificador]
+
+
+def salidas_de_mapa(registro):
+    """[(salida, tipo de hallazgo o None)] de los modelos actuales: region, triaje y cada hallazgo que se informa."""
+    region, triaje, hallazgos = partes(list(registro.modelos))
+    lista = []
+    if region is not None and getattr(region, "ruta", None):
+        lista.append(("region", None))
+    if triaje is not None and getattr(triaje, "ruta", None):
+        lista.append(("triaje", None))
+    if hallazgos is not None and getattr(hallazgos, "ruta", None):
+        mapa = getattr(hallazgos, "hallazgo_por_clase", {}) or {}
+        for clase in hallazgos.clases:
+            if clase in hallazgos.informados:
+                lista.append((clase, mapa.get(clase, clase)))
+    return lista
+
+
+def mapa_png(registro, identificador, salida, ruta_imagen, marcar=False):
+    """PNG del mapa de calor de una salida (`region`, `triaje` o el nombre de un hallazgo) de un juego de modelos."""
+    region, triaje, hallazgos = partes(_modelos_de(registro, identificador))
     modelo = {"region": region, "triaje": triaje}.get(salida, hallazgos)
     if modelo is None or not getattr(modelo, "ruta", None):
         raise mapas.MapaNoDisponible("no hay un modelo para esa salida")
     unico = isinstance(modelo, CabezaUnico)
     entrada = (preparar_entrada_unico if unico else preparar_entrada)(ruta_imagen)
     mapa = mapas.mapa_de_activacion(modelo.ruta, entrada, salida, clases=modelo.clases, cabeza=modelo.cabeza if unico else None)
-    return mapas.superponer(ruta_imagen, mapa)
+    return mapas.superponer(ruta_imagen, mapa, marcar=marcar)

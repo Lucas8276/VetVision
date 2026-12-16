@@ -71,7 +71,7 @@ PARAMETROS_CONOCIDOS = frozenset({
     "n_total", "n_train", "n_val", "n_extra_train", "n_extra_val", "grupos_compartidos",
     # spec 010
     "receta", "cabezas", "ponderacion", "variante_imagen", "procesamiento", "n_vx_fuji", "n_vx_carestream",
-    "proporcion_vx_lote", "pesos_perdida",
+    "proporcion_vx_lote", "pesos_perdida", "negativos_prop", "negativos_propias", "negativos_fotos",
 })
 # No identifican la receta ni la medición: cambian de una ejecución a otra sin ser algo distinto (rutas, hilos).
 _PARAMETROS_VOLATILES = frozenset({

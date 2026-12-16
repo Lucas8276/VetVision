@@ -100,8 +100,26 @@ def mapa_de_activacion(ruta_onnx, entrada, salida, clases=(), cabeza=None):
     return np.tensordot(pesos, caracteristicas, axes=([0], [0]))
 
 
-def superponer(ruta_imagen, mapa):
-    """PNG (bytes) con la placa en gris y, encima, en color, las zonas que suman a favor de la salida."""
+def recuadro_de_mayor_activacion(calor, corte=0.6):
+    """(x0, y0, x1, y1) en pixeles de `calor` (valores 0 a 1) de la zona activa que contiene el maximo, o None.
+
+    Es la caja de la region conectada donde el mapa supera `corte` de su maximo. Es una zona aproximada de donde miro la
+    red (celdas de 16 x 16 sobre toda la placa), no la ubicacion exacta de una lesion."""
+    import cv2
+
+    if calor.max() <= 0:
+        return None
+    activa = (calor >= corte).astype(np.uint8)
+    _, etiquetas = cv2.connectedComponents(activa)
+    pico = np.unravel_index(int(np.argmax(calor)), calor.shape)
+    ys, xs = np.where(etiquetas == etiquetas[pico])
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
+def superponer(ruta_imagen, mapa, marcar=False):
+    """PNG (bytes) con la placa en gris y, encima, en color, las zonas que suman a favor de la salida.
+
+    Con `marcar=True` dibuja ademas un recuadro blanco alrededor de la zona de mayor activacion."""
     import cv2
 
     gris = cv2.imread(str(ruta_imagen), cv2.IMREAD_GRAYSCALE)
@@ -120,7 +138,13 @@ def superponer(ruta_imagen, mapa):
     color = cv2.applyColorMap((calor * 255).astype(np.uint8), cv2.COLORMAP_JET).astype(np.float32)
     base = cv2.cvtColor(gris, cv2.COLOR_GRAY2BGR).astype(np.float32)
     alfa = (calor * OPACIDAD_MAXIMA)[:, :, None]
-    ok, datos = cv2.imencode(".png", (base * (1 - alfa) + color * alfa).astype(np.uint8))
+    mezcla = (base * (1 - alfa) + color * alfa).astype(np.uint8)
+    if marcar:
+        caja = recuadro_de_mayor_activacion(calor)
+        if caja is not None:
+            grosor = max(2, round(max(alto, ancho) / 300))
+            cv2.rectangle(mezcla, caja[:2], caja[2:], (255, 255, 255), grosor, cv2.LINE_AA)
+    ok, datos = cv2.imencode(".png", mezcla)
     if not ok:
         raise MapaNoDisponible("no se pudo generar la imagen del mapa")
     return datos.tobytes()

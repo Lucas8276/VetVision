@@ -70,6 +70,10 @@ def _args(argv):
     ap.add_argument("--nombre-corrida", default="")
     ap.add_argument("--n-vx", type=int, default=2500, help="Placas de VetXRay para la cabeza de region (0 = linea base solo UNNE).")
     ap.add_argument("--sin-vetxray-region", action="store_true", help="Igual que --n-vx 0.")
+    ap.add_argument("--negativos-prop", type=float, default=0.0, help="Negativos extra para la region por cada placa real del lote "
+                    "(0,25 = 4 por lote de 16): imagenes que no son torax (src/negativos.py). Solo la cabeza de region las usa. 0 = ninguno.")
+    ap.add_argument("--negativos-carpeta", default="", help="Carpeta opcional con imagenes propias que no son torax (otras regiones, "
+                    "otras fuentes, fotos); se suman a las sinteticas y a las fotos de scikit-image.")
     ap.add_argument("--etiquetas-externas", default="", help="CSV anonimo (stem, grupo, y_nosano) de la UNNE: solo la evaluacion lo lee (T5).")
     ap.add_argument("--variaciones-aspecto", choices=["si", "no"], default="si")
     ap.add_argument("--variaciones-geometria", choices=["si", "no"], default="no", help="Giro, acercamiento y corrimiento leves, iguales para toda placa.")
@@ -142,7 +146,13 @@ def cargar_datos(args):
     mezcla = np.flatnonzero((M["en_mezcla"] == 1).to_numpy())
     if args.n_vx < len(mezcla):
         orden = sorted(mezcla, key=lambda i: M.loc[i, "archivo"])[args.n_vx:]
-        M.loc[orden, ["y_region", "en_mezcla"]] = [np.nan, 0]
+        if args.sin_vetxray_region:
+            # Solo se quita la etiqueta de region: las placas de VetXRay siguen en los lotes (con la misma proporcion que la
+            # configuracion de referencia) porque son las unicas que entrenan el triaje y los hallazgos. Con `en_mezcla = 0`
+            # el muestreo no las traia y esas dos cabezas quedaban sin entrenar (AUC de 0,5, cuaderno 10, 2026-12-13).
+            M.loc[orden, "y_region"] = np.nan
+        else:
+            M.loc[orden, ["y_region", "en_mezcla"]] = [np.nan, 0]
     return M, X
 
 
@@ -407,6 +417,12 @@ def entrenar(args):
         x = ((2.0 * (x / 255.0) - 1.0) * 1024.0).unsqueeze(1)              # igual a xrv.utils.normalize(maxval=255)
         return x.contiguous(memory_format=torch.channels_last) if x.shape[-1] > 1 else x
 
+    negativos = None
+    if args.negativos_prop > 0 and "region" in activas:
+        from src.negativos import FuenteNegativos
+
+        negativos = FuenteNegativos(lado=int(X.shape[-1]), carpeta=args.negativos_carpeta or None, version=args.procesamiento)
+        print(f"negativos para la region: {args.negativos_prop} por placa real; {negativos.resumen()}", flush=True)
     variacion = None
     if args.variaciones_aspecto == "si":
         from src.multitarea import variaciones_aspecto as variacion
@@ -445,9 +461,11 @@ def entrenar(args):
     params = {"semilla": args.semilla, "epocas": args.epocas, "batch": args.batch, "lr_cabeza": lr, "receta": args.receta,
               "cabezas": args.cabezas, "ponderacion": args.ponderacion if len(activas) > 1 else "no_aplica",
               "variante_imagen": args.variante_imagen, "procesamiento": args.procesamiento,
-              "n_vx_fuji": int(((M["fuente"] == "vx_fuji") & (M["en_mezcla"] == 1)).sum()),
-              "n_vx_carestream": int(((M["fuente"] == "vx_carestream8") & (M["en_mezcla"] == 1)).sum()),
-              "proporcion_vx_lote": round(p_vx, 4), "pesos_perdida": ",".join(f"{k}={v:.3f}" for k, v in w.items()),
+              "n_vx_fuji": int(((M["fuente"] == "vx_fuji") & (M["en_mezcla"] == 1) & M["y_region"].notna()).sum()),
+              "n_vx_carestream": int(((M["fuente"] == "vx_carestream8") & (M["en_mezcla"] == 1) & M["y_region"].notna()).sum()),
+              "proporcion_vx_lote": round(p_vx, 4), "negativos_prop": args.negativos_prop,
+              "negativos_propias": len(negativos.propias) if negativos is not None else 0,
+              "negativos_fotos": len(negativos.fotos) if negativos is not None else 0, "pesos_perdida": ",".join(f"{k}={v:.3f}" for k, v in w.items()),
               "n_train": int(len(idx_train)), "n_val": int(len(idx_val)), "grupos_compartidos": 0,
               "unfreeze_layers": ",".join(receta["unfreeze"] or ["todo"]), "backbone_lr_factor": args.backbone_lr_factor,
               "n_total": int(len(M)), "precision": {None: "fp32", torch.bfloat16: "bf16", torch.float16: "fp16"}[dtype]}
@@ -508,12 +526,23 @@ def entrenar(args):
             ix = orden[i:i + args.batch]
             ixt = torch.as_tensor(ix, device=device)
             x = normalizar(Xt, ix)
+            etb, msb = {k: v[ixt] for k, v in et.items()}, {k: v[ixt] for k, v in ms.items()}
+            if negativos is not None:
+                # Negativos extra: solo cuentan para la region (etiqueta NO_TORAX); sin etiqueta de triaje ni de hallazgos.
+                n_neg = max(1, round(len(ix) * args.negativos_prop))
+                rng_neg = np.random.default_rng(args.semilla * 1000003 + epoca * 10007 + i)
+                xn = torch.from_numpy(negativos.muestrear(n_neg, rng_neg)).to(device).float()
+                xn = ((2.0 * (xn / 255.0) - 1.0) * 1024.0).unsqueeze(1)
+                x = torch.cat([x, xn.to(x.dtype)])
+                x = x.contiguous(memory_format=torch.channels_last) if x.shape[-1] > 1 else x
+                etb = {k: torch.cat([v, torch.zeros((n_neg,) + tuple(v.shape[1:]), dtype=v.dtype, device=v.device)]) for k, v in etb.items()}
+                msb = {k: torch.cat([v, torch.full((n_neg,), k == "region", dtype=torch.bool, device=v.device)]) for k, v in msb.items()}
             if variacion:
                 x = variacion(x, g)
             optimizador.zero_grad(set_to_none=True)
             with contexto():
                 salidas = modelo(x)
-            total, pc = perdida_enmascarada(salidas, {k: v[ixt] for k, v in et.items()}, {k: v[ixt] for k, v in ms.items()}, w, pos_w)
+            total, pc = perdida_enmascarada(salidas, etb, msb, w, pos_w)
             if scaler:
                 scaler.scale(total).backward()
                 scaler.step(optimizador)

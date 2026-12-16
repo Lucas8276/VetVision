@@ -119,7 +119,7 @@
 - **Harness:** 158 tests; contratos con 12 campos `ok`, 4 secciones `pendiente` y 21 campos
   `sin_verificacion`. Nuevo subcomando `python -m harness documento` (verifica el documento de entrega:
   hechos, citas, datos personales, descargo, revisión humana). CI en verde.
-- **Modelo único con tres salidas** (`specs/010-modelo-unico-tres-salidas`, rama del mismo nombre, 2026-12-06): código, cuadernos de Colab (`colab_unico_00` a `03`), registro de versiones, tabla de decisión y compuertas G1 a G10 implementados y probados con datos sintéticos; **ninguna corrida real todavía**. El modelo oficial sigue siendo la Corrida 4 hasta que un candidato pase las compuertas y una persona lo apruebe. Detalle en `docs/MLFLOW.md`.
+- **Modelo único con tres salidas** (`specs/010-modelo-unico-tres-salidas`): **es el modelo vigente desde el 2026-12-10** (versión 18 de `vetvision-unico`, configuración `a_parcial_igual` con 60 épocas, semilla 44), promovido con las compuertas G1 a G10 y la aprobación de una persona; reemplazó a la versión 4 (15 épocas, vigente el 09/12) y a la Corrida 4. Media de 3 semillas: Etapa 0, 0,9159 ± 0,0026 de exactitud balanceada (UNNE); Etapa 1, AUC 0,8103 ± 0,0046 y Etapa 2, AUC macro de 5 hallazgos 0,7921 ± 0,0050 (ambas sobre VetXRay, sin validación sobre la UNNE). Todas las corridas: `docs/resultados/corridas_mlflow.md` (se regenera con `scripts/exportar_resultados_mlflow.py`). Detalle en `docs/MLFLOW.md`.
 - **Pendientes:** Etapa 1 (con el N real, exploratoria), spec de evaluación completo (incremento 2),
   anonimización, verificadores de contratos faltantes, Etapa 2 (necesita más anotación), revisión
   humana de los capítulos del documento reescritos esta madrugada.

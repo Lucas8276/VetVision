@@ -284,10 +284,6 @@ function vvColumnaComparativa(r) {
       ${r.motivo_sin_hallazgos ? `<p class="vv-nota-alerta">${escapar(r.motivo_sin_hallazgos)}</p>` : ""}
       ${triaje}
       ${hallazgos}
-      <figure class="vv-mapa" hidden>
-        <figcaption></figcaption>
-        <img alt="" />
-      </figure>
       <p class="vv-hallazgo-meta">Tiempo de respuesta: ${r.tiempo_ms} ms. Fuente de las cifras: ${escapar(ref.fuente || "")}.</p>
     </article>`;
 }
@@ -320,20 +316,129 @@ async function vvCargarComparativa(codigo, destino) {
   destino.addEventListener("click", (evento) => {
     const boton = evento.target.closest(".vv-boton-mapa");
     if (!boton) return;
-    const columna = boton.closest(".vv-comparativa-columna");
-    const figura = columna.querySelector(".vv-mapa");
     const yaActivo = boton.classList.contains("vv-activo");
-    columna.querySelectorAll(".vv-boton-mapa").forEach((b) => b.classList.remove("vv-activo"));
-    if (yaActivo) { figura.hidden = true; return; }
+    destino.querySelectorAll(".vv-boton-mapa").forEach((b) => b.classList.remove("vv-activo"));
+    if (yaActivo) { vvVolverALaPlaca(); return; }
     boton.classList.add("vv-activo");
-    const titulo = boton.dataset.titulo;
-    figura.querySelector("figcaption").textContent = `Mapa de calor: ${titulo}`;
-    const img = figura.querySelector("img");
-    img.alt = `Mapa de calor de ${titulo} sobre la radiografía`;
-    img.onerror = () => { figura.querySelector("figcaption").textContent = `No hay mapa para ${titulo}.`; img.removeAttribute("src"); };
-    img.src = `/api/estudios/${encodeURIComponent(codigo)}/mapa?modelo=${encodeURIComponent(boton.dataset.modelo)}` +
-              `&salida=${encodeURIComponent(boton.dataset.salida)}`;
-    figura.hidden = false;
+    // El mapa se dibuja sobre la placa en el visor principal (con zoom), no en la columna de la comparativa.
+    vvMostrarMapaEnVisor(codigo, boton.dataset.modelo, boton.dataset.salida, boton.dataset.titulo);
+    document.getElementById("vv-marco-imagen").scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+}
+
+// ---- Visor de la placa: zoom con rueda o botones, arrastre para mover, doble clic para volver ----
+let vvVisor = null;
+
+function vvIniciarVisor(marco, img) {
+  const e = { escala: 1, x: 0, y: 0, arrastre: null };
+  const MIN = 1, MAX = 8;
+  const aplicar = () => {
+    img.style.transform = `translate(${e.x}px, ${e.y}px) scale(${e.escala})`;
+    marco.classList.toggle("vv-con-zoom", e.escala > 1);
+    const etiqueta = document.getElementById("vv-zoom-valor");
+    if (etiqueta) etiqueta.textContent = `${Math.round(e.escala * 100)} %`;
+  };
+  const limitar = () => {
+    const r = marco.getBoundingClientRect();
+    const minX = r.width - r.width * e.escala, minY = r.height - r.height * e.escala;
+    e.x = Math.min(0, Math.max(minX, e.x));
+    e.y = Math.min(0, Math.max(minY, e.y));
+  };
+  const zoomEn = (px, py, factor) => {
+    const nueva = Math.min(MAX, Math.max(MIN, e.escala * factor));
+    if (nueva === e.escala) return;
+    const k = nueva / e.escala;
+    e.x = px - (px - e.x) * k;
+    e.y = py - (py - e.y) * k;
+    e.escala = nueva;
+    limitar();
+    aplicar();
+  };
+  const centro = () => { const r = marco.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+  const reiniciar = () => { e.escala = 1; e.x = 0; e.y = 0; aplicar(); };
+
+  marco.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const r = marco.getBoundingClientRect();
+    zoomEn(ev.clientX - r.left, ev.clientY - r.top, ev.deltaY < 0 ? 1.2 : 1 / 1.2);
+  }, { passive: false });
+  marco.addEventListener("pointerdown", (ev) => {
+    if (e.escala <= 1) return;
+    e.arrastre = { x: ev.clientX - e.x, y: ev.clientY - e.y };
+    marco.setPointerCapture(ev.pointerId);
+    marco.classList.add("vv-arrastrando");
+  });
+  marco.addEventListener("pointermove", (ev) => {
+    if (!e.arrastre) return;
+    e.x = ev.clientX - e.arrastre.x;
+    e.y = ev.clientY - e.arrastre.y;
+    limitar();
+    aplicar();
+  });
+  const soltar = () => { e.arrastre = null; marco.classList.remove("vv-arrastrando"); };
+  marco.addEventListener("pointerup", soltar);
+  marco.addEventListener("pointercancel", soltar);
+  marco.addEventListener("dblclick", reiniciar);
+  document.getElementById("vv-zoom-mas").addEventListener("click", () => zoomEn(...centro(), 1.4));
+  document.getElementById("vv-zoom-menos").addEventListener("click", () => zoomEn(...centro(), 1 / 1.4));
+  document.getElementById("vv-zoom-reiniciar").addEventListener("click", reiniciar);
+  aplicar();
+  return { reiniciar };
+}
+
+function vvMostrarMapaEnVisor(codigo, modelo, salida, titulo) {
+  const img = document.getElementById("vv-imagen");
+  const aviso = document.getElementById("vv-aviso-mapa");
+  if (!img || !aviso) return;
+  img.dataset.original = img.dataset.original || img.getAttribute("src");
+  img.classList.remove("vv-invertida", "vv-contraste");   // los filtros deformarian los colores del mapa
+  document.getElementById("vv-invertir").classList.remove("vv-activo");
+  document.getElementById("vv-contraste").classList.remove("vv-activo");
+  img.alt = `Mapa de calor de ${titulo} sobre la radiografía`;
+  img.onerror = () => { aviso.querySelector("span").textContent = `No hay mapa para ${titulo}.`; };
+  const marcar = document.getElementById("vv-marcar-zona")?.getAttribute("aria-pressed") === "true" ? "&marcar=true" : "";
+  img.src = `/api/estudios/${encodeURIComponent(codigo)}/mapa?modelo=${encodeURIComponent(modelo)}` +
+            `&salida=${encodeURIComponent(salida)}${marcar}`;
+  aviso.querySelector("span").textContent = marcar
+    ? `Mapa de calor: ${titulo}. El recuadro encierra la zona donde la respuesta se apoyó más; es aproximado y no es la ubicación exacta de una lesión.`
+    : `Mapa de calor: ${titulo}. Las zonas cálidas empujaron esa respuesta; no es la ubicación exacta de una lesión.`;
+  aviso.hidden = false;
+}
+
+function vvVolverALaPlaca() {
+  const img = document.getElementById("vv-imagen");
+  const aviso = document.getElementById("vv-aviso-mapa");
+  if (img && img.dataset.original) { img.onerror = null; img.src = img.dataset.original; img.alt = "Radiografía cargada del estudio"; }
+  if (aviso) aviso.hidden = true;
+  document.querySelectorAll(".vv-boton-mapa.vv-activo").forEach((b) => b.classList.remove("vv-activo"));
+}
+
+// Mapa de calor desde el visor, sin pasar por la comparativa: usa los modelos que la aplicacion tiene en uso.
+async function vvIniciarMapaSuperior(codigo) {
+  const selector = document.getElementById("vv-salida-mapa");
+  const boton = document.getElementById("vv-ver-mapa");
+  let salidas = [];
+  try { salidas = await pedir("/api/mapas/salidas"); } catch (e) { salidas = []; }
+  if (!salidas.length) {
+    selector.innerHTML = `<option>No disponible</option>`;
+    selector.disabled = true;
+    boton.disabled = true;
+    return;
+  }
+  selector.innerHTML = salidas.map((s) => `<option value="${escapar(s.salida)}">${escapar(s.titulo)}</option>`).join("");
+  const mostrar = () => {
+    const opcion = selector.options[selector.selectedIndex];
+    document.querySelectorAll(".vv-boton-mapa.vv-activo").forEach((b) => b.classList.remove("vv-activo"));
+    vvMostrarMapaEnVisor(codigo, "actual", selector.value, opcion.textContent);
+  };
+  boton.addEventListener("click", mostrar);
+  selector.addEventListener("change", () => { if (!document.getElementById("vv-aviso-mapa").hidden) mostrar(); });
+  const interruptor = document.getElementById("vv-marcar-zona");
+  interruptor.addEventListener("click", () => {
+    const activo = interruptor.getAttribute("aria-pressed") !== "true";
+    interruptor.setAttribute("aria-pressed", String(activo));
+    interruptor.classList.toggle("vv-activo", activo);
+    if (!document.getElementById("vv-aviso-mapa").hidden) mostrar();
   });
 }
 
@@ -382,14 +487,30 @@ async function vistaDetalle(codigo) {
     </section>
     <div class="vv-estudio-detalle">
       <div class="vv-columna-imagen">
-        <div class="vv-marco-imagen">
+        <div class="vv-marco-imagen" id="vv-marco-imagen">
           <img class="vv-imagen-radiografia" id="vv-imagen" src="/api/estudios/${encodeURIComponent(estudio.codigo)}/imagen"
                alt="Radiografía cargada del estudio ${escapar(estudio.codigo)}" />
         </div>
         <div class="vv-herramientas-imagen">
           <button type="button" class="vv-secundario" id="vv-invertir">Invertir</button>
           <button type="button" class="vv-secundario" id="vv-contraste">Realzar contraste</button>
+          <button type="button" class="vv-secundario" id="vv-zoom-menos" aria-label="Alejar">−</button>
+          <span class="vv-zoom-valor" id="vv-zoom-valor">100 %</span>
+          <button type="button" class="vv-secundario" id="vv-zoom-mas" aria-label="Acercar">+</button>
+          <button type="button" class="vv-secundario" id="vv-zoom-reiniciar">Restablecer</button>
         </div>
+        <div class="vv-herramientas-imagen vv-herramientas-mapa">
+          <label for="vv-salida-mapa">Mapa de calor</label>
+          <select id="vv-salida-mapa"><option>Cargando…</option></select>
+          <button type="button" class="vv-secundario" id="vv-ver-mapa">Ver mapa</button>
+          <button type="button" class="vv-secundario vv-interruptor" id="vv-marcar-zona" aria-pressed="false">
+            <span class="vv-interruptor-caja" aria-hidden="true"></span>Marcar la zona
+          </button>
+        </div>
+        <p class="vv-hallazgo-meta">Rueda del mouse o +/− para acercar; arrastrá para mover; doble clic para restablecer.</p>
+        <p class="vv-nota-alerta vv-aviso-mapa" id="vv-aviso-mapa" hidden>
+          <span></span> <button type="button" class="vv-secundario" id="vv-volver-placa">Ver la placa original</button>
+        </p>
         ${bloqueRegion}
       </div>
       <div class="vv-hallazgos">
@@ -435,6 +556,9 @@ async function vistaDetalle(codigo) {
 
   document.getElementById("vv-volver").addEventListener("click", () => { location.hash = "#estudios"; });
   const imagen = document.getElementById("vv-imagen");
+  vvVisor = vvIniciarVisor(document.getElementById("vv-marco-imagen"), imagen);
+  document.getElementById("vv-volver-placa").addEventListener("click", vvVolverALaPlaca);
+  vvIniciarMapaSuperior(codigo);
   document.getElementById("vv-invertir").addEventListener("click", (e) => {
     imagen.classList.toggle("vv-invertida");
     e.target.classList.toggle("vv-activo");

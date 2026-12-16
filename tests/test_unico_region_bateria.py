@@ -47,3 +47,5 @@ def test_mide_un_modelo_guardado_sobre_una_bateria(tmp_path):
     r = json.loads((salida / "region_bateria.json").read_text(encoding="utf-8"))
     assert r["resumen"]["torax_real"]["n"] == 3 and r["resumen"]["no_torax"]["n"] == 3
     assert (salida / "region_bateria.md").exists()
+    por_imagen = pd.read_csv(salida / "region_bateria_por_imagen.csv")
+    assert list(por_imagen.columns) == ["ruta", "grupo", "es_torax", "p_torax"] and len(por_imagen) == 6

@@ -1,0 +1,24 @@
+Copyright (c) 2026 Stiven Alexis Monsalvo Jiménez y Lucas Nahuel Quintana Florentin. Todos los derechos reservados.
+All rights reserved.
+
+Este software y su documentación son propiedad de sus titulares. No se concede
+ninguna licencia para usar, copiar, modificar, fusionar, publicar, distribuir,
+sublicenciar ni vender el software, ni obras derivadas de él, sin autorización
+previa, expresa y por escrito de los titulares.
+
+La visualización del código en este repositorio tiene fines de evaluación
+académica del Proyecto Integrador Final y no implica ninguna licencia de uso.
+
+This software and its documentation are proprietary. No permission is granted
+to use, copy, modify, merge, publish, distribute, sublicense or sell the
+software, or derivative works of it, without the prior, express, written
+authorization of the copyright holders.
+
+EL SOFTWARE SE ENTREGA "TAL CUAL", SIN GARANTÍA DE NINGÚN TIPO, EXPRESA O
+IMPLÍCITA. LOS TITULARES NO SERÁN RESPONSABLES POR NINGÚN RECLAMO NI DAÑO
+DERIVADO DEL SOFTWARE O DE SU USO.
+
+Los componentes de terceros que el software utiliza (por ejemplo PyTorch,
+TorchXRayVision, ONNX Runtime, FastAPI, OpenCV y MLflow) conservan sus propias
+licencias, que se detallan en el documento del proyecto y no son alteradas por
+este aviso.

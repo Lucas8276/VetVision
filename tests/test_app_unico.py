@@ -238,3 +238,32 @@ def test_la_puerta_de_region_exige_08_de_probabilidad_de_torax():
     assert decidir_region(clases, [0.20, 0.80]) == ("TORAX", pytest.approx(0.80))
     assert decidir_region(clases, [0.01, 0.99]) == ("TORAX", pytest.approx(0.99))
     assert decidir_region(clases, [0.999, 0.001])[0] == "NO_TORAX"
+
+
+def test_el_recuadro_encierra_la_zona_mas_activa_y_ignora_el_resto():
+    import numpy as np
+    from app import mapas
+
+    calor = np.zeros((40, 60), dtype=np.float32)
+    calor[10:20, 30:45] = 0.9                       # zona fuerte
+    calor[12, 33] = 1.0                             # el maximo cae dentro de ella
+    calor[30:35, 5:10] = 0.7                        # otra zona caliente, sin el maximo: no se encierra
+    assert mapas.recuadro_de_mayor_activacion(calor) == (30, 10, 44, 19)
+    assert mapas.recuadro_de_mayor_activacion(np.zeros((8, 8))) is None
+
+
+def test_el_mapa_superior_usa_los_modelos_en_uso_y_puede_marcar_la_zona(tmp_path):
+    _, registro = _dos_juegos(tmp_path)
+    from app.api import crear_app
+    from app.config import Configuracion
+    from fastapi.testclient import TestClient
+
+    cliente = TestClient(crear_app(Configuracion(dir_datos=tmp_path / "app"), registro))
+    salidas = cliente.get("/api/mapas/salidas").json()
+    assert [s["salida"] for s in salidas][:2] == ["region", "triaje"] and all(s["titulo"] for s in salidas)
+    assert all(s["salida"] != "mass" for s in salidas)             # la masa no se informa
+    codigo = subir(cliente).json()["codigo"]
+    simple = cliente.get(f"/api/estudios/{codigo}/mapa", params={"modelo": "actual", "salida": "region"})
+    marcado = cliente.get(f"/api/estudios/{codigo}/mapa", params={"modelo": "actual", "salida": "region", "marcar": "true"})
+    assert simple.status_code == 200 and marcado.status_code == 200 and marcado.content[1:4] == b"PNG"
+    assert marcado.content != simple.content                        # el recuadro cambia la imagen
