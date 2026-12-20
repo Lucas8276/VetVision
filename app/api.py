@@ -50,7 +50,7 @@ ESTADOS_ADMITIDOS = {"borrador", "validado"}
 
 ESTADOS_HTTP = {
     "archivo_vacio": 422, "tipo_no_soportado": 422, "imagen_corrupta": 422,
-    "profundidad_no_soportada": 422, "imagen_muy_chica": 422, "archivo_muy_grande": 413,
+    "profundidad_no_soportada": 422, "imagen_muy_chica": 422, "imagen_con_color": 422, "archivo_muy_grande": 413,
     "especie_invalida": 422, "tipo_invalido": 422, "accion_invalida": 422,
     "filtro_invalido": 422, "correccion_sin_cambios": 422, "solicitud_invalida": 422,
     "estudio_no_encontrado": 404, "hallazgo_no_encontrado": 404,

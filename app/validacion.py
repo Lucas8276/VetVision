@@ -14,6 +14,13 @@ _FIRMAS = (
     (b"\x89PNG\r\n\x1a\n", "png"),
 )
 
+# Una radiografia es en escala de grises: aunque el archivo traiga tres canales, son iguales. Se mide la
+# diferencia media entre el canal mas alto y el mas bajo de cada pixel (0 a 255). En la bateria de region
+# (344 imagenes, 2026-12-19) las 238 placas de torax reales dan 0,01 como maximo y las imagenes con color
+# dan 11 o mas. El corte deja margen para el ruido de color de un JPG y para una marca chica de color.
+UMBRAL_COLOR = 8.0
+_LADO_MUESTRA_COLOR = 256
+
 
 class ErrorValidacion(ErrorApp):
     pass
@@ -35,6 +42,16 @@ def _detectar_formato(contenido):
         if contenido[: len(firma)] == firma:
             return formato
     return None
+
+
+def medir_color(decodificada):
+    """Diferencia media entre canales (0 = gris puro). Una imagen de un solo canal da 0."""
+    if decodificada.ndim != 3 or decodificada.shape[2] < 3:
+        return 0.0
+    alto, ancho = decodificada.shape[:2]
+    paso = max(1, min(alto, ancho) // _LADO_MUESTRA_COLOR)
+    canales = decodificada[::paso, ::paso, :3].astype(np.int16)
+    return float((canales.max(axis=2) - canales.min(axis=2)).mean())
 
 
 def validar_imagen(contenido, max_bytes, min_lado_px):
@@ -68,4 +85,9 @@ def validar_imagen(contenido, max_bytes, min_lado_px):
             "imagen_muy_chica",
             f"La imagen es demasiado chica ({ancho}x{alto} px): el lado menor debe tener al menos "
             f"{min_lado_px} px. Cargá una radiografía de mayor resolución.")
+    if medir_color(decodificada) > UMBRAL_COLOR:
+        raise ErrorValidacion(
+            "imagen_con_color",
+            "La imagen tiene color y una radiografía es en escala de grises: parece una foto u otro tipo "
+            "de imagen. Cargá la radiografía exportada desde el equipo, en escala de grises.")
     return Imagen(formato, ancho, alto)

@@ -80,6 +80,8 @@ predicción, para decidir si confío en ella.
 
 - **FR-001**: El sistema DEBE aceptar una imagen JPG o PNG por estudio y validar el contenido (no la
   extensión): tipo real, que se pueda decodificar, tamaño máximo y dimensiones mínimas configurables.
+  También DEBE rechazar una imagen con color real (una radiografía es en escala de grises), antes de
+  llegar a los modelos. Este control no reconoce una foto en blanco y negro: eso queda para FR-002.
 - **FR-002**: El sistema DEBE ejecutar siempre la puerta de región (Etapa 0) y mostrar su resultado
   como aviso, nunca como bloqueo.
 - **FR-003**: El sistema DEBE obtener los hallazgos de los modelos registrados como disponibles. Agregar
