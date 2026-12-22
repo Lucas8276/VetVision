@@ -24,6 +24,7 @@ async function pedir(url, opciones) {
   if (!respuesta.ok) {
     const error = new Error(cuerpo.mensaje || "Ocurrió un error inesperado.");
     error.codigo = cuerpo.codigo;
+    error.cuerpo = cuerpo;
     throw error;
   }
   return cuerpo;
@@ -96,6 +97,7 @@ async function vistaNuevo() {
       <p id="vv-ayuda-carga" class="vv-error" role="alert" aria-live="assertive"></p>
       <p id="vv-cargando" hidden>Procesando la radiografía…</p>
     </section>
+    <section class="vv-panel vv-nota-alerta" id="vv-confirmacion-calidad" role="alertdialog" aria-live="assertive" hidden></section>
   `;
 
   const selectEspecie = document.getElementById("vv-especie");
@@ -135,21 +137,51 @@ async function vistaNuevo() {
     if (archivo.files.length) cargarArchivo(archivo.files[0]);
   });
 
-  async function cargarArchivo(file) {
+  const confirmacion = document.getElementById("vv-confirmacion-calidad");
+
+  async function cargarArchivo(file, confirmada = false) {
     ayuda.textContent = "";
+    confirmacion.hidden = true;
+    confirmacion.innerHTML = "";
     cargando.hidden = false;
     const datos = new FormData();
     datos.append("imagen", file);
     datos.append("especie", selectEspecie.value);
+    if (confirmada) datos.append("confirmar_calidad", "true");
     try {
       const estudio = await pedir("/api/estudios", { method: "POST", body: datos });
       location.hash = `#estudio/${estudio.codigo}`;
     } catch (error) {
-      ayuda.textContent = error.message;
+      if (error.codigo === "calidad_requiere_confirmacion" && error.cuerpo && error.cuerpo.calidad) {
+        pedirConfirmacionCalidad(file, error.cuerpo.calidad);
+      } else {
+        ayuda.textContent = error.message;
+      }
     } finally {
       cargando.hidden = true;
       archivo.value = "";
     }
+  }
+
+  // La imagen no es apta o es dudosa: no se corre ningún modelo hasta que el profesional decida (FR-016).
+  function pedirConfirmacionCalidad(file, calidad) {
+    const motivos = calidad.motivos.map((m) => `<li>${escapar(m.mensaje)}</li>`).join("");
+    confirmacion.innerHTML = `
+      <h2>${escapar(calidad.etiqueta)}</h2>
+      <p>Esta imagen no parece apta para una buena interpretación:</p>
+      <ul>${motivos}</ul>
+      <p class="vv-hallazgo-meta">Es un control técnico automático (contraste, nitidez y exposición). Si seguís, el análisis se hace igual y queda registrado que lo confirmaste; los resultados pueden ser menos confiables.</p>
+      <div class="vv-acciones">
+        <button type="button" class="vv-secundario" id="vv-calidad-cancelar">Cargar otra imagen</button>
+        <button type="button" id="vv-calidad-seguir">Analizar igual</button>
+      </div>`;
+    confirmacion.hidden = false;
+    document.getElementById("vv-calidad-cancelar").addEventListener("click", () => {
+      confirmacion.hidden = true;
+      confirmacion.innerHTML = "";
+    });
+    document.getElementById("vv-calidad-seguir").addEventListener("click", () => cargarArchivo(file, true));
+    document.getElementById("vv-calidad-seguir").focus();
   }
 }
 
@@ -478,12 +510,33 @@ async function vistaDetalle(codigo) {
       </section>`;
   }
 
+  // Calidad técnica de la placa: se muestra ANTES de preguntar si es de tórax (spec 004, FR-016). Es consultiva.
+  let bloqueCalidad = "";
+  const calidad = estudio.calidad;
+  if (calidad) {
+    const claseCalidad = { apta: "vv-nivel-alta", dudosa: "vv-nivel-media", no_apta: "vv-nivel-baja" }[calidad.nivel] || "vv-nivel-media";
+    const motivos = calidad.motivos.map((m) => `<p class="vv-nota-alerta" role="alert">${escapar(m.mensaje)}</p>`).join("");
+    bloqueCalidad = `
+      <section class="vv-panel" id="vv-calidad">
+        <div class="vv-region">
+          <div>
+            <p class="vv-subtitulo">¿La imagen sirve para interpretarla bien?</p>
+            <p class="vv-region-valor">${escapar(calidad.etiqueta)}</p>
+          </div>
+          <span class="vv-nivel ${claseCalidad}">${escapar(calidad.etiqueta)}</span>
+        </div>
+        ${motivos}
+        ${calidad.confirmada ? `<p class="vv-hallazgo-meta"><strong>Analizada igual: el profesional confirmó seguir pese a esta advertencia.</strong></p>` : ""}
+        <p class="vv-hallazgo-meta">Control técnico automático (contraste, nitidez y exposición). No juzga el posicionamiento ni si la lesión se ve: eso lo decide quien lee la placa.</p>
+      </section>`;
+  }
+
   contenido.innerHTML = `
     <section class="vv-panel">
       <button type="button" class="vv-secundario" id="vv-volver" style="margin-bottom:10px">← Estudios</button>
       <h1>Estudio ${escapar(estudio.codigo)}</h1>
       <p class="vv-subtitulo">Especie: ${escapar(estudio.especie)} · Estado: ${escapar(estudio.estado)}${fecha ? ` · ${escapar(fecha)}` : ""}</p>
-      ${estudio.avisos.map((a) => `<p class="vv-nota-alerta" role="alert">${escapar(a.mensaje)}</p>`).join("")}
+      ${estudio.avisos.filter((a) => !a.codigo.startsWith("calidad_")).map((a) => `<p class="vv-nota-alerta" role="alert">${escapar(a.mensaje)}</p>`).join("")}
     </section>
     <div class="vv-estudio-detalle">
       <div class="vv-columna-imagen">
@@ -511,6 +564,7 @@ async function vistaDetalle(codigo) {
         <p class="vv-nota-alerta vv-aviso-mapa" id="vv-aviso-mapa" hidden>
           <span></span> <button type="button" class="vv-secundario" id="vv-volver-placa">Ver la placa original</button>
         </p>
+        ${bloqueCalidad}
         ${bloqueRegion}
       </div>
       <div class="vv-hallazgos">

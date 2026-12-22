@@ -325,6 +325,7 @@ button.vv-peligro:hover:not(:disabled) { background: rgba(248, 113, 113, .1); }
 .vv-hallazgo[data-estado="descartado"] { opacity: .6; }
 .vv-hallazgo[data-estado="descartado"] .vv-hallazgo-texto { text-decoration: line-through; }
 .vv-hallazgo-meta { color: var(--vv-texto-2); font-size: 13px; margin: 0; }
+.vv-acciones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .vv-acciones-hallazgo { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---------------------------------------------------------------- confianza (región e hallazgos) */

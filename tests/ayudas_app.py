@@ -17,9 +17,15 @@ NOMBRE_ORIGINAL = "PACIENTE^PRUEBA_0000-1.jpg"
 
 
 def imagen_sintetica(ancho=600, alto=500, semilla=0):
-    """Matriz 2D uint8 con ruido: alcanza para ejercitar validacion y preprocesamiento."""
+    """Matriz 2D uint8 parecida a una placa (fondo oscuro, formas claras, ruido leve): pasa el control de
+    calidad (FR-016), asi los tests de carga no quedan frenados por la confirmacion. Cada semilla da otra imagen."""
     generador = np.random.default_rng(semilla)
-    return generador.integers(0, 256, size=(alto, ancho), dtype=np.uint8)
+    base = np.full((alto, ancho), 25.0, dtype=np.float32)
+    cx, cy = int(ancho * (0.4 + 0.2 * generador.random())), int(alto * (0.4 + 0.2 * generador.random()))
+    cv2.ellipse(base, (cx, cy), (max(2, ancho // 3), max(2, alto // 3)), 0, 0, 360, 190, -1)
+    cv2.ellipse(base, (cx, cy), (max(1, ancho // 5), max(1, alto // 5)), 0, 0, 360, 110, -1)
+    base += generador.normal(0, 4, base.shape)
+    return np.clip(base, 0, 255).astype(np.uint8)
 
 
 def jpg_sintetico(ancho=600, alto=500, semilla=0):
@@ -85,11 +91,11 @@ def crear_cliente(tmp_path, modelos=None, no_disponibles=None, max_bytes=25 * 10
     return TestClient(crear_app(configuracion, registro)), configuracion
 
 
-def subir(cliente, contenido=None, especie="canino", nombre=NOMBRE_ORIGINAL):
+def subir(cliente, contenido=None, especie="canino", nombre=NOMBRE_ORIGINAL, confirmar_calidad=False):
     if contenido is None:
         contenido = jpg_sintetico()
     return cliente.post(
         "/api/estudios",
         files={"imagen": (nombre, contenido, "application/octet-stream")},
-        data={"especie": especie},
+        data={"especie": especie, **({"confirmar_calidad": "true"} if confirmar_calidad else {})},
     )
