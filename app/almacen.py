@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS estudio (
     region_confianza REAL,
     region_nivel TEXT,
     modelos_json TEXT NOT NULL,
+    calidad_json TEXT,
     tiempo_inferencia_ms REAL NOT NULL,
     fecha_carga TEXT NOT NULL,
     fecha_cierre TEXT
@@ -69,6 +70,10 @@ class Almacen:
         self.dir_imagenes.mkdir(parents=True, exist_ok=True)
         with self._conectar() as con:
             con.executescript(_ESQUEMA)
+            # Bases creadas antes del control de calidad (spec 004, FR-016): se agrega la columna sin perder estudios.
+            columnas = {f["name"] for f in con.execute("PRAGMA table_info(estudio)")}
+            if "calidad_json" not in columnas:
+                con.execute("ALTER TABLE estudio ADD COLUMN calidad_json TEXT")
             if con.execute("SELECT COUNT(*) FROM version_esquema").fetchone()[0] == 0:
                 con.execute("INSERT INTO version_esquema (version) VALUES (?)", (VERSION_ESQUEMA,))
 
@@ -93,7 +98,7 @@ class Almacen:
     # ---------------------------------------------------------------- creacion
 
     def crear_estudio(self, codigo, especie, formato, contenido, ancho, alto, region, modelos,
-                      hallazgos):
+                      hallazgos, calidad=None):
         hash_contenido = sha256(contenido).hexdigest()
         tiempo_total = sum(float(m.get("tiempo_ms", 0.0)) for m in modelos)
         with self._conectar() as con:
@@ -104,11 +109,13 @@ class Almacen:
             con.execute(
                 "INSERT INTO estudio (codigo, especie, formato, hash_contenido, duplicado_de,"
                 " estado, region_etiqueta, region_confianza, region_nivel, modelos_json,"
-                " tiempo_inferencia_ms, fecha_carga, fecha_cierre)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
+                " calidad_json, tiempo_inferencia_ms, fecha_carga, fecha_cierre)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL)",
                 (codigo, especie, formato, hash_contenido, duplicado_de, "borrador",
                  region.get("etiqueta"), region.get("confianza"), region.get("nivel"),
-                 json.dumps(modelos, ensure_ascii=False), tiempo_total, _ahora()))
+                 json.dumps(modelos, ensure_ascii=False),
+                 json.dumps(calidad, ensure_ascii=False) if calidad else None,
+                 tiempo_total, _ahora()))
             for h in hallazgos:
                 con.execute(
                     "INSERT INTO hallazgo (estudio_codigo, origen, modelo, tipo, tipo_propuesto,"
@@ -140,6 +147,7 @@ class Almacen:
                 "region": {"etiqueta": fila["region_etiqueta"], "confianza": fila["region_confianza"],
                           "nivel": fila["region_nivel"]},
                 "modelos": json.loads(fila["modelos_json"]),
+                "calidad": json.loads(fila["calidad_json"]) if fila["calidad_json"] else None,
                 "tiempo_inferencia_ms": fila["tiempo_inferencia_ms"],
                 "fecha_carga": fila["fecha_carga"],
                 "fecha_cierre": fila["fecha_cierre"],

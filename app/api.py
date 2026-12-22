@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from app import calidad as calidad_imagen
 from app import comparativa as comparativa_modelos
 from app import mapas
 from app.almacen import Almacen
@@ -50,7 +51,7 @@ ESTADOS_ADMITIDOS = {"borrador", "validado"}
 
 ESTADOS_HTTP = {
     "archivo_vacio": 422, "tipo_no_soportado": 422, "imagen_corrupta": 422,
-    "profundidad_no_soportada": 422, "imagen_muy_chica": 422, "archivo_muy_grande": 413,
+    "profundidad_no_soportada": 422, "imagen_muy_chica": 422, "imagen_con_color": 422, "archivo_muy_grande": 413,
     "especie_invalida": 422, "tipo_invalido": 422, "accion_invalida": 422,
     "filtro_invalido": 422, "correccion_sin_cambios": 422, "solicitud_invalida": 422,
     "estudio_no_encontrado": 404, "hallazgo_no_encontrado": 404,
@@ -76,6 +77,14 @@ def _hallazgo_publico(h):
 
 def _calcular_avisos(estudio, registro):
     avisos = []
+    calidad = estudio.get("calidad")
+    if calidad and calidad["nivel"] != "apta":
+        avisos.append({
+            "codigo": "calidad_" + calidad["nivel"],
+            "mensaje": calidad["etiqueta"] + ": " + " ".join(m["mensaje"] for m in calidad["motivos"][:1])
+                       + (" Analizada igual, con tu confirmación." if calidad.get("confirmada") else "")
+                       + " Es un control técnico automático: la decisión sigue siendo tuya.",
+        })
     etiqueta_region = estudio["region"].get("etiqueta")
     if etiqueta_region and etiqueta_region != "TORAX":
         avisos.append({
@@ -112,7 +121,7 @@ def _estudio_publico(estudio, registro):
     return {
         "codigo": estudio["codigo"], "especie": estudio["especie"], "formato": estudio["formato"],
         "estado": estudio["estado"], "duplicado_de": estudio["duplicado_de"], "region": region,
-        "modelos": estudio["modelos"], "tiempo_inferencia_ms": estudio["tiempo_inferencia_ms"],
+        "calidad": estudio.get("calidad"), "modelos": estudio["modelos"], "tiempo_inferencia_ms": estudio["tiempo_inferencia_ms"],
         "fecha_carga": estudio["fecha_carga"], "fecha_cierre": estudio["fecha_cierre"],
         "hallazgos": hallazgos, "pendientes": pendientes,
         "puede_cerrarse": pendientes == 0 and estudio["estado"] == "borrador",
@@ -166,7 +175,8 @@ def crear_app(configuracion: Configuracion, registro: RegistroModelos) -> FastAP
         }
 
     @app.post("/api/estudios", status_code=201)
-    async def cargar_estudio(imagen: UploadFile = File(...), especie: str = Form(...)):
+    async def cargar_estudio(imagen: UploadFile = File(...), especie: str = Form(...),
+                             confirmar_calidad: bool = Form(False)):
         especie = especie.strip().lower()
         if especie not in ESPECIES_ADMITIDAS:
             raise ErrorApp("especie_invalida",
@@ -184,6 +194,24 @@ def crear_app(configuracion: Configuracion, registro: RegistroModelos) -> FastAP
             log.info("carga_rechazada codigo=%s", error.codigo)
             raise
 
+        # Calidad técnica ANTES de la puerta de región y de los modelos (FR-016). Si no es apta, el profesional
+        # debe confirmar que quiere analizarla igual: sin confirmación no se corre ningún modelo ni se guarda nada.
+        try:
+            calidad = calidad_imagen.evaluar_bytes(contenido)
+        except Exception:  # el control es auxiliar: si falla, la carga sigue como antes, sin calidad
+            log.exception("calidad_fallo")
+            calidad = None
+        if calidad and calidad["nivel"] != "apta":
+            if not confirmar_calidad:
+                log.info("carga_pendiente_de_confirmacion calidad=%s", calidad["nivel"])
+                return JSONResponse(status_code=409, content={
+                    "codigo": "calidad_requiere_confirmacion",
+                    "mensaje": "La imagen no es apta para una buena interpretación. Confirmá si querés "
+                               "analizarla igual o cargá otra toma.",
+                    "calidad": calidad})
+            calidad["confirmada"] = True
+            log.info("calidad_confirmada nivel=%s", calidad["nivel"])
+
         with tempfile.NamedTemporaryFile(suffix="." + info.formato, delete=False) as tmp:
             tmp.write(contenido)
             ruta_tmp = Path(tmp.name)
@@ -197,7 +225,7 @@ def crear_app(configuracion: Configuracion, registro: RegistroModelos) -> FastAP
         estudio = almacen.crear_estudio(
             codigo=codigo, especie=especie, formato=info.formato, contenido=contenido,
             ancho=info.ancho, alto=info.alto, region=region_resultado, modelos=modelos_usados,
-            hallazgos=hallazgos)
+            hallazgos=hallazgos, calidad=calidad)
         log.info("estudio_creado codigo=%s", codigo)
         return _estudio_publico(estudio, registro)
 

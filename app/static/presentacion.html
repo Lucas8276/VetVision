@@ -157,7 +157,7 @@ body.plano *{transition:none!important;animation:none!important}
 </section>
 
 <!-- 4 ARQUITECTURA -->
-<section class="slide" data-quien="Stiven" data-min="1:15" data-notas="El sistema es una sola red con tres salidas, que se leen en cascada. La primera es una puerta: comprueba que la imagen sea un tórax canino; si no lo es, avisa y no propone nada. La segunda estima si la placa está sana o no. La tercera evalúa cinco hallazgos concretos, como derrame pleural o cardiomegalia. Antes eran tres redes separadas; el 9 de diciembre las reemplazó este modelo único, después de pasar diez controles y con la aprobación de una persona. Verde significa validado para uso; ámbar, demostración técnica. Al final siempre está el veterinario. (Si falta tiempo: señalar solo la puerta y las dos salidas ámbar.)">
+<section class="slide" data-quien="Stiven" data-min="1:15" data-notas="El sistema es una sola red con tres salidas, que se leen en cascada. La primera es una puerta: comprueba que la imagen sea un tórax canino, con una probabilidad de tórax de al menos 0,8; si no lo es, avisa y no propone nada. La segunda estima si la placa está sana o no. La tercera evalúa cinco hallazgos concretos, como derrame pleural o cardiomegalia. Antes eran tres redes separadas; el 10 de diciembre las reemplazó este modelo único (versión 18, entrenada 60 épocas), después de pasar diez controles y con la aprobación de una persona. Verde significa validado para uso; ámbar, demostración técnica. Al final siempre está el veterinario. (Si falta tiempo: señalar solo la puerta y las dos salidas ámbar.)">
   <div class="kicker">Arquitectura</div>
   <h2>Una sola red con tres salidas: primero se comprueba que sea tórax</h2>
   <div class="cuerpo">
@@ -169,15 +169,15 @@ body.plano *{transition:none!important;animation:none!important}
       <div class="nodo v reveal" style="--i:4">Veterinario<small>valida, corrige<br>o descarta</small></div>
     </div>
     <div class="rama reveal" style="--i:5">
-      <div class="nota r"><b>Si no es tórax:</b> aviso en pantalla (nunca bloquea) y sin hallazgos automáticos. Se cargan a mano.</div>
-      <div class="nota g"><b>Modelo único (desde el 9/12):</b> reemplazó a las tres redes separadas tras pasar diez controles y una aprobación humana.</div>
+      <div class="nota r"><b>Si P(tórax) &lt; 0,8:</b> aviso en pantalla (nunca bloquea) y sin hallazgos automáticos. Se cargan a mano.</div>
+      <div class="nota g"><b>Modelo único (v18, desde el 10/12):</b> reemplazó a las tres redes separadas tras pasar diez controles y una aprobación humana.</div>
     </div>
     <div class="leyenda reveal" style="--i:6"><span><i style="background:var(--acc)"></i>validado para uso</span><span><i style="background:var(--amb)"></i>demostración técnica</span><span><i style="background:var(--acc2)"></i>datos y decisión</span></div>
   </div>
 </section>
 
 <!-- 5 ETAPA 0 -->
-<section class="slide" data-quien="Lucas" data-min="1:30" data-notas="La puerta acierta 91,45 % medido con balanced accuracy, sobre 1.601 imágenes de pacientes que el modelo nunca vio. Su AUC es 94,5 % y en perros el acierto es 91,9 %. Un punto importante: nuestra primera medición daba 92,45 %, pero estaba inflada. Entrenamiento y validación se habían partido al azar por imagen, y 1.473 de las 1.603 imágenes de validación pertenecían a pacientes que también estaban en el entrenamiento. Corregimos la partición para que sea por paciente y la cifra bajó un punto. La fuga existía, pero era chica, y la detectó nuestro propio control. Esa medición es del modelo anterior. El modelo único que usa hoy la aplicación mide 91,09 % en 1.385 placas de perro de la UNNE, contra 90,40 % del anterior en esas mismas placas.">
+<section class="slide" data-quien="Lucas" data-min="1:30" data-notas="La puerta acierta 91,45 % medido con balanced accuracy, sobre 1.601 imágenes de pacientes que el modelo nunca vio. Su AUC es 94,5 % y en perros el acierto es 91,9 %. Un punto importante: nuestra primera medición daba 92,45 %, pero estaba inflada. Entrenamiento y validación se habían partido al azar por imagen, y 1.473 de las 1.603 imágenes de validación pertenecían a pacientes que también estaban en el entrenamiento. Corregimos la partición para que sea por paciente y la cifra bajó un punto. La fuga existía, pero era chica, y la detectó nuestro propio control. Esa medición es del modelo anterior. El modelo único que usa hoy la aplicación (versión 18) mide 91,59 % de media de tres semillas en 1.385 placas de perro de la UNNE, contra 90,40 % del anterior en esas mismas placas.">
   <div class="kicker">Salida 1 · la puerta de tórax</div>
   <h2>La puerta de tórax acierta 91,45 % con pacientes que nunca vio</h2>
   <div class="cuerpo"><div class="fila c3">
@@ -187,18 +187,18 @@ body.plano *{transition:none!important;animation:none!important}
   </div>
   <div class="fuga reveal" style="--i:3"><span class="a">92,45 %</span><span>→</span><span class="b">91,45 %</span>
     <span>Primera medición con fuga: 1.473 de 1.603 imágenes de validación compartían paciente con el entrenamiento. Al partir por paciente, la cifra bajó un punto.</span></div>
-  <ul class="pts"><li class="reveal" style="--i:4">Modelo único, en uso desde el 9/12: <b>91,09 %</b> en 1.385 placas de perro de la UNNE; el anterior, <b>90,40 %</b> en las mismas placas.</li></ul></div>
+  <ul class="pts"><li class="reveal" style="--i:4">Modelo único (v18), en uso desde el 10/12: <b>91,59 %</b> (media de 3 semillas) en 1.385 placas de perro de la UNNE; el anterior, <b>90,40 %</b> en las mismas placas.</li></ul></div>
 </section>
 
 <!-- 6 ETAPAS 1 Y 2 -->
-<section class="slide" data-quien="Lucas" data-min="1:45" data-notas="Para las etapas siguientes usamos AUC, porque no depende de un umbral y no se engaña con clases desparejas. En perros de VetXRay, el modelo único llega a 0,79 en sano o no sano y a 0,90 en derrame pleural. Pero cuando probamos el triaje del modelo anterior sobre nuestras placas de la UNNE el AUC cayó a 0,57, y 0,50 es el azar. El motivo más probable es el cambio de hospital y de equipo de rayos X. Por eso el triaje y los hallazgos quedan como demostración técnica y no los presentamos como validados.">
+<section class="slide" data-quien="Lucas" data-min="1:45" data-notas="Para las etapas siguientes usamos AUC, porque no depende de un umbral y no se engaña con clases desparejas. En perros de VetXRay, el modelo único llega a 0,81 en sano o no sano y a 0,92 en derrame pleural. Pero cuando probamos el triaje del modelo anterior sobre nuestras placas de la UNNE el AUC cayó a 0,57, y 0,50 es el azar. El motivo más probable es el cambio de hospital y de equipo de rayos X. Por eso el triaje y los hallazgos quedan como demostración técnica y no los presentamos como validados.">
   <div class="kicker">Triaje y hallazgos · AUC (0,50 = azar)</div>
   <h2>En perros de VetXRay discriminan bien; en la UNNE casi no</h2>
   <div class="cuerpo">
     <div class="barras" style="margin-top:34px">
       <div class="azar"><span>azar 0,50</span></div>
-      <div class="barra reveal" style="--i:0;--w:79%"><div class="nom">Triaje: sano o no sano<br><small style="color:var(--muted)">perros de VetXRay</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.79" data-dec="2">0,79</div></div>
-      <div class="barra reveal" style="--i:1;--w:90%"><div class="nom">Hallazgos: derrame pleural<br><small style="color:var(--muted)">perros de VetXRay</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.90" data-dec="2">0,90</div></div>
+      <div class="barra reveal" style="--i:0;--w:81%"><div class="nom">Triaje: sano o no sano<br><small style="color:var(--muted)">perros de VetXRay</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.81" data-dec="2">0,81</div></div>
+      <div class="barra reveal" style="--i:1;--w:92%"><div class="nom">Hallazgos: derrame pleural<br><small style="color:var(--muted)">perros de VetXRay</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.92" data-dec="2">0,92</div></div>
       <div class="barra w reveal" style="--i:2;--w:57%"><div class="nom">Triaje sobre placas de la UNNE<br><small style="color:var(--muted)">modelo anterior; otro hospital y otro equipo</small></div><div class="pista"><div class="rel"></div></div><div class="val" data-to="0.57" data-dec="2">0,57</div></div>
     </div>
     <ul class="pts"><li class="reveal" style="--i:3">Cambian el hospital y el equipo de rayos X, y los modelos no se trasladan.</li>
@@ -207,23 +207,23 @@ body.plano *{transition:none!important;animation:none!important}
 </section>
 
 <!-- 6b CONFIANZA POR HALLAZGO -->
-<section class="slide" data-quien="Lucas" data-min="1:00" data-notas="Cada hallazgo tiene un respaldo distinto. El derrame pleural es el más sólido, con AUC de 0,90 en perros de VetXRay. Patrón alveolar, intersticial, cardiomegalia y bronquial quedan entre 0,70 y 0,77: son débiles. La aplicación informa solo estos cinco: masa o nódulo se excluyó porque no era fiable, y neumotórax y megaesófago no forman parte del modelo único. El grado lo definimos nosotros a partir del AUC; no está calibrado ni validado clínicamente. En la aplicación, cualquier hallazgo propuesto se muestra con confianza media como máximo, y el veterinario siempre decide.">
+<section class="slide" data-quien="Lucas" data-min="1:00" data-notas="Cada hallazgo tiene un respaldo distinto. El derrame pleural es el más sólido, con AUC de 0,92 en perros de VetXRay. El patrón alveolar queda en 0,82 (respaldo moderado) y el intersticial, la cardiomegalia y el patrón bronquial entre 0,71 y 0,76: son débiles. La aplicación informa solo estos cinco: masa o nódulo se excluyó porque no era fiable, y neumotórax y megaesófago no forman parte del modelo único. El grado lo definimos nosotros a partir del AUC; no está calibrado ni validado clínicamente. En la aplicación, cualquier hallazgo propuesto se muestra con confianza media como máximo, y el veterinario siempre decide.">
   <div class="kicker">Hallazgos · confianza por hallazgo</div>
   <h2>El derrame pleural es el hallazgo mejor respaldado</h2>
   <div class="cuerpo" style="gap:16px">
     <div class="hf">
-      <div class="hfi  reveal" style="--i:0;--w:90%"><div class="nom">Derrame pleural</div><div class="pista"><div class="rel"></div></div><div class="val">0,90</div><div class="pill g1">Mayor respaldo</div></div>
-      <div class="hfi g3x reveal" style="--i:1;--w:77%"><div class="nom">Patrón alveolar</div><div class="pista"><div class="rel"></div></div><div class="val">0,77</div><div class="pill g3">Débil</div></div>
+      <div class="hfi  reveal" style="--i:0;--w:92%"><div class="nom">Derrame pleural</div><div class="pista"><div class="rel"></div></div><div class="val">0,92</div><div class="pill g1">Mayor respaldo</div></div>
+      <div class="hfi g2x reveal" style="--i:1;--w:82%"><div class="nom">Patrón alveolar</div><div class="pista"><div class="rel"></div></div><div class="val">0,82</div><div class="pill g2">Moderado</div></div>
       <div class="hfi g3x reveal" style="--i:1;--w:76%"><div class="nom">Patrón intersticial</div><div class="pista"><div class="rel"></div></div><div class="val">0,76</div><div class="pill g3">Débil</div></div>
-      <div class="hfi g3x reveal" style="--i:2;--w:73%"><div class="nom">Cardiomegalia</div><div class="pista"><div class="rel"></div></div><div class="val">0,73</div><div class="pill g3">Débil</div></div>
-      <div class="hfi g3x reveal" style="--i:2;--w:70%"><div class="nom">Patrón bronquial</div><div class="pista"><div class="rel"></div></div><div class="val">0,70</div><div class="pill g3">Débil</div></div>
+      <div class="hfi g3x reveal" style="--i:2;--w:74%"><div class="nom">Cardiomegalia</div><div class="pista"><div class="rel"></div></div><div class="val">0,74</div><div class="pill g3">Débil</div></div>
+      <div class="hfi g3x reveal" style="--i:2;--w:71%"><div class="nom">Patrón bronquial</div><div class="pista"><div class="rel"></div></div><div class="val">0,71</div><div class="pill g3">Débil</div></div>
     </div>
-    <div class="pie reveal" style="--i:5">AUC del modelo único en 1.277 placas de perro de VetXRay (no en la UNNE). El grado surge del AUC: ≥ 0,90 mayor respaldo · 0,80 a 0,90 moderado · &lt; 0,80 débil · &lt; 0,70 no fiable. Masa o nódulo no se informa. En la aplicación, un hallazgo se propone con p ≥ 0,9 y se muestra con confianza «media» como máximo.</div>
+    <div class="pie reveal" style="--i:5">AUC del modelo único (v18, semilla promovida; media de los 5 hallazgos 0,79 ± 0,005 en 3 semillas) en 1.277 placas de perro de VetXRay (no en la UNNE). El grado surge del AUC: ≥ 0,90 mayor respaldo · 0,80 a 0,90 moderado · &lt; 0,80 débil · &lt; 0,70 no fiable. Masa o nódulo no se informa. En la aplicación, un hallazgo se propone con p ≥ 0,9 y se muestra con confianza «media» como máximo.</div>
   </div>
 </section>
 
 <!-- 7 APP -->
-<section class="slide" data-quien="Stiven" data-min="1:45" data-notas="La aplicación funciona en tres pasos: se sube la placa, se recibe el borrador con su confianza y el veterinario decide. El triaje se muestra siempre con confianza baja, y un hallazgo solo se propone con probabilidad de 0,9 o más. Si la placa no es tórax, avisa y no propone hallazgos. Procesa una imagen en unos 0,6 segundos sin placa de video. En cada estudio se puede abrir la comparativa: la misma placa respondida por el modelo nuevo y por los anteriores, con la eficacia medida de cada uno y un mapa de calor de las zonas que más pesaron. DEMO (45 s): subir 03_ok_sano_unne, luego 07_ok_derrame_unne, y por último 01_rechazo_no_radiografia. Imágenes en docs/privado/demo/IMAGENES_DEMO/.">
+<section class="slide" data-quien="Stiven" data-min="1:45" data-notas="La aplicación funciona en tres pasos: se sube la placa, se recibe el borrador con su confianza y el veterinario decide. El triaje se muestra siempre con confianza baja, y un hallazgo solo se propone con probabilidad de 0,9 o más. Si la placa no es tórax, avisa y no propone hallazgos. Procesa una imagen en unos 0,6 segundos sin placa de video. En cada estudio se puede abrir la comparativa: la misma placa respondida por el modelo nuevo y por los anteriores, con la eficacia medida de cada uno y un mapa de calor de las zonas que más pesaron. El visor permite hacer zoom, ver el mapa de calor sobre la placa y marcar con un recuadro la zona de mayor activación; es una ayuda para mirar, no una localización clínica. DEMO (45 s): subir 03_ok_sano_unne, luego 07_ok_derrame_unne, y por último 01_rechazo_no_radiografia. Imágenes en docs/privado/demo/IMAGENES_DEMO/.">
   <div class="kicker">La aplicación · demo en vivo</div>
   <h2>La aplicación entrega un borrador con su nivel de confianza</h2>
   <div class="cuerpo"><div class="fila c3">
@@ -234,7 +234,7 @@ body.plano *{transition:none!important;animation:none!important}
   <ul class="pts">
     <li class="reveal" style="--i:3">El triaje siempre se muestra con confianza <b>baja</b>; un hallazgo solo se propone con p ≥ 0,9.</li>
     <li class="reveal" style="--i:4">Si la placa no es tórax, avisa y no propone hallazgos. Unos <b>0,6 s</b> por imagen, sin placa de video.</li>
-    <li class="reveal" style="--i:5"><b>Comparativa:</b> la misma placa respondida por el modelo nuevo y por los anteriores, con mapa de calor.</li>
+    <li class="reveal" style="--i:5"><b>Comparativa y visor:</b> la misma placa con el modelo nuevo y los anteriores; zoom, mapa de calor y recuadro de la zona de mayor activación.</li>
   </ul>
   <div class="reveal" style="--i:6"><a class="btn" href="/#nuevo">Abrir la demo en vivo →</a></div></div>
 </section>

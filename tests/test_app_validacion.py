@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 from app.config import cargar_configuracion
-from app.validacion import ErrorValidacion, validar_imagen
-from ayudas_app import jpg_sintetico, png_sintetico
+from app.validacion import ErrorValidacion, medir_color, validar_imagen
+from ayudas_app import imagen_sintetica, jpg_sintetico, png_sintetico
 
 MAX = 25 * 1024 * 1024
 MIN_LADO = 256
@@ -86,6 +86,48 @@ def test_png_de_16_bits_se_rechaza():
     ok, datos = cv2.imencode(".png", np.full((300, 300), 2000, dtype=np.uint16))
     assert ok
     assert _error(datos.tobytes()).codigo == "profundidad_no_soportada"
+
+
+def _codificar(matriz, extension=".jpg"):
+    ok, datos = cv2.imencode(extension, matriz)
+    assert ok
+    return datos.tobytes()
+
+
+def _foto_en_color(ancho=600, alto=500):
+    foto = np.zeros((alto, ancho, 3), dtype=np.uint8)
+    foto[:, :, 1] = 150                                   # fondo verde
+    foto[alto // 4: alto // 2, ancho // 4: ancho // 2] = (40, 40, 220)   # mancha roja (BGR)
+    return foto
+
+
+@pytest.mark.parametrize("extension", [".jpg", ".png"])
+def test_foto_en_color_se_rechaza(extension):
+    error = _error(_codificar(_foto_en_color(), extension))
+    assert error.codigo == "imagen_con_color"
+    assert "escala de grises" in error.mensaje
+
+
+def test_radiografia_gris_guardada_en_tres_canales_se_acepta():
+    # Los JPG del equipo de origen suelen traer tres canales iguales: no es color.
+    gris = cv2.cvtColor(imagen_sintetica(600, 500), cv2.COLOR_GRAY2BGR)
+    assert validar_imagen(_codificar(gris), max_bytes=MAX, min_lado_px=MIN_LADO).formato == "jpg"
+
+
+def test_radiografia_con_una_marca_chica_de_color_se_acepta():
+    # Una marca de lado o una anotacion de color ocupa poco: no alcanza para rechazar la placa.
+    gris = cv2.cvtColor(imagen_sintetica(600, 500), cv2.COLOR_GRAY2BGR)
+    gris[10:40, 10:40] = (0, 255, 255)
+    assert validar_imagen(_codificar(gris, ".png"), max_bytes=MAX, min_lado_px=MIN_LADO).formato == "png"
+
+
+def test_png_gris_con_transparencia_se_acepta():
+    gris = cv2.cvtColor(imagen_sintetica(300, 300), cv2.COLOR_GRAY2BGRA)
+    assert validar_imagen(_codificar(gris, ".png"), max_bytes=MAX, min_lado_px=MIN_LADO).formato == "png"
+
+
+def test_medir_color_de_un_solo_canal_es_cero():
+    assert medir_color(imagen_sintetica(300, 300)) == 0.0
 
 
 def test_configuracion_por_defecto(tmp_path):

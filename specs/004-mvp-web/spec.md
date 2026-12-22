@@ -80,6 +80,8 @@ predicción, para decidir si confío en ella.
 
 - **FR-001**: El sistema DEBE aceptar una imagen JPG o PNG por estudio y validar el contenido (no la
   extensión): tipo real, que se pueda decodificar, tamaño máximo y dimensiones mínimas configurables.
+  También DEBE rechazar una imagen con color real (una radiografía es en escala de grises), antes de
+  llegar a los modelos. Este control no reconoce una foto en blanco y negro: eso queda para FR-002.
 - **FR-002**: El sistema DEBE ejecutar siempre la puerta de región (Etapa 0) y mostrar su resultado
   como aviso, nunca como bloqueo.
 - **FR-003**: El sistema DEBE obtener los hallazgos de los modelos registrados como disponibles. Agregar
@@ -109,6 +111,18 @@ predicción, para decidir si confío en ella.
 - **FR-015**: La interfaz DEBE estar en español y cumplir: contraste de texto 4,5:1, uso completo con
   teclado y foco visible, etiquetas visibles en los campos, error junto al campo, indicador de carga
   mientras procesa, y funcionar desde 375 px de ancho.
+- **FR-016**: Antes de la puerta de región (FR-002), el sistema DEBE evaluar la calidad técnica de la
+  placa y mostrar si es apta, dudosa o no apta para una buena interpretación, con el motivo en lenguaje
+  claro (contraste bajo, borrosa, ruido, subexpuesta o sobreexpuesta). Si es **dudosa o no apta**, la
+  carga NO DEBE correr ningún modelo ni guardar el estudio hasta que el profesional **confirme
+  explícitamente** que quiere analizarla igual (la API responde 409 `calidad_requiere_confirmacion` y
+  el cliente reenvía con `confirmar_calidad=true`); también puede cargar otra toma. No es un rechazo
+  definitivo: la decisión es suya. La confirmación se guarda con el estudio y se muestra en él. El
+  resultado se guarda con el estudio y los estudios anteriores a este control se muestran sin él. Es un control **técnico** heurístico (contraste,
+  nitidez, exposición): no juzga posicionamiento, colimación ni artefactos, y sus cortes se calibraron
+  con la batería de región y con degradaciones sintéticas, no con un radiólogo
+  (`scripts/medir_calidad_bateria.py`). No sustituye a FR-001: una imagen que no se puede leer, es muy
+  chica o tiene color sigue rechazándose al cargar.
 
 ### Key Entities
 
